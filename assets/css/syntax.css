@@ -1,0 +1,70 @@
+.article-content.prose .highlight .chroma,
+.article-content.prose .highlight .chroma code {
+  color: var(--my-color-black) !important;
+}
+
+/* ---- 关键词与控制流 ---- */
+
+.article-content.prose .chroma :is(.k, .kc, .kd, .kn, .kp, .kr, .kt) {
+  color: var(--my-color-red);
+}
+
+/* ---- 名称与类型 ---- */
+
+.article-content.prose .chroma :is(.n, .nx, .ni, .nl, .nv, .vc, .vg, .vi, .vm, .py) {
+  color: #2e164f;
+}
+
+.article-content.prose .chroma :is(.nf, .fm, .nc, .nn, .ne, .nb, .bp) {
+  color: var(--my-color-black);
+}
+
+.article-content.prose .chroma :is(.nt, .nd) {
+  color: var(--my-color-red);
+}
+
+.article-content.prose .chroma :is(.na, .no) {
+  color: var(--my-color-black);
+}
+
+/* ---- 字符串与数值 ---- */
+
+.article-content.prose .chroma :is(.l, .ld, .s, .sa, .sb, .sc, .dl, .sd, .s2, .se, .sh, .si, .sx, .sr, .s1, .ss) {
+  color: rgb(27, 48, 14);
+}
+
+.article-content.prose .chroma :is(.m, .mb, .mf, .mh, .mi, .il, .mo) {
+  color: rgb(27, 48, 14);
+}
+
+/* ---- 注释、运算符与标点 ---- */
+
+.article-content.prose .chroma :is(.c, .ch, .cm, .c1, .cs, .cp, .cpf) {
+  color: color-mix(in srgb, var(--my-color-black) 55%, transparent);
+}
+
+.article-content.prose .chroma :is(.o, .ow, .p, .w) {
+  color: var(--my-color-black);
+}
+
+/* ---- 高亮状态 ---- */
+
+.article-content.prose .chroma :is(.ln, .lnt) {
+  color: color-mix(in srgb, var(--my-color-black) 55%, transparent);
+}
+
+.article-content.prose .chroma .hl {
+  background-color: color-mix(in srgb, var(--my-color-red) 10%, transparent);
+}
+
+.article-content.prose .chroma :is(.err, .gd, .gr, .gt) {
+  color: var(--my-color-red);
+}
+
+.article-content.prose .chroma :is(.g, .ge, .gi, .go, .gp, .gs, .gu, .gl) {
+  color: rgb(27, 48, 14);
+}
+
+.article-content.prose .chroma .gh {
+  color: var(--my-color-black);
+}

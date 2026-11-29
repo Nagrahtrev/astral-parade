@@ -1,6 +1,7 @@
+{{ $css := resources.Get "css/main.css" | css.PostCSS (dict "inlineImports" true "skipInlineImportsNotFound" true "noMap" true) }}
 {{ if hugo.IsProduction }}
-  {{ $tailwindCSS := resources.Get "css/main.css" | css.TailwindCSS | minify | fingerprint }}
-  <link rel="stylesheet" href="{{ $tailwindCSS.RelPermalink }}" integrity="{{ $tailwindCSS.Data.Integrity }}" />
+  {{ $css = $css | minify | fingerprint }}
+  <link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}" />
 {{ else }}
-  <link rel="stylesheet" href="/css/tailwind.css" />
+  <link rel="stylesheet" href="{{ $css.RelPermalink }}" />
 {{ end }}

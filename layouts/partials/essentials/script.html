@@ -1,3 +1,9 @@
+{{ $scrollbarJS := resources.Get "js/reader-scrollbar.js" }}
+{{ if hugo.IsProduction }}
+  {{ $scrollbarJS = $scrollbarJS | minify | fingerprint }}
+{{ end }}
+<script src="{{ $scrollbarJS.RelPermalink }}{{ if not hugo.IsProduction }}?v={{ now.Unix }}{{ end }}" {{ if hugo.IsProduction }}integrity="{{ $scrollbarJS.Data.Integrity }}"{{ end }} defer></script>
+
 {{ $mainJS := resources.Get "js/main.js" }}
 
 {{ if $mainJS }}
@@ -5,150 +11,151 @@
     {{ $mainJS = $mainJS | minify | fingerprint }}
   {{ end }}
 
-  <script src="{{ $mainJS.RelPermalink }}" {{ if hugo.IsProduction }}integrity="{{ $mainJS.Data.Integrity }}"{{ end }} defer></script>
+  <script src="{{ $mainJS.RelPermalink }}{{ if not hugo.IsProduction }}?v={{ now.Unix }}{{ end }}" {{ if hugo.IsProduction }}integrity="{{ $mainJS.Data.Integrity }}"{{ end }} defer></script>
 {{ end }}
 
-{{/*  Lenis  */}}
-{{ $lenisJS := resources.Get "js/lenis.min.js" }}
+{{ $brandMorphJS := resources.Get "js/mobile-brand-morph.js" | js.Build (dict "minify" hugo.IsProduction) }}
 {{ if hugo.IsProduction }}
-  {{ $lenisJS = $lenisJS | fingerprint }}
+  {{ $brandMorphJS = $brandMorphJS | fingerprint }}
 {{ end }}
-<script src="{{ $lenisJS.RelPermalink }}" {{ if hugo.IsProduction }}integrity="{{ $lenisJS.Data.Integrity }}"{{ end }} defer></script>
+<script src="{{ $brandMorphJS.RelPermalink }}{{ if not hugo.IsProduction }}?v={{ now.Unix }}{{ end }}" {{ if hugo.IsProduction }}integrity="{{ $brandMorphJS.Data.Integrity }}"{{ end }} defer></script>
+
+{{ $legacyJS := resources.Get "js/legacy.js" }}
+{{ if not $legacyJS }}
+  {{ $legacyJS = resources.FromString "js/legacy.js" (os.ReadFile "assets/js/legacy.js") }}
+{{ end }}
+{{ if $legacyJS }}
+  {{ if hugo.IsProduction }}
+    {{ $legacyJS = $legacyJS | minify | fingerprint }}
+  {{ end }}
+  <script src="{{ $legacyJS.RelPermalink }}{{ if not hugo.IsProduction }}?v={{ now.Unix }}{{ end }}" {{ if hugo.IsProduction }}integrity="{{ $legacyJS.Data.Integrity }}"{{ end }} defer></script>
+{{ end }}
+
+{{ $playerJS := resources.Get "js/header-player.js" }}
+{{ if $playerJS }}
+  {{ if hugo.IsProduction }}
+    {{ $playerJS = $playerJS | minify | fingerprint }}
+  {{ end }}
+
+  <script src="{{ $playerJS.RelPermalink }}{{ if not hugo.IsProduction }}?v={{ now.Unix }}{{ end }}" {{ if hugo.IsProduction }}integrity="{{ $playerJS.Data.Integrity }}"{{ end }} defer></script>
+{{ end }}
+
 
 <script>
-  // 禁用 Lenis: /?nolenis=1
-  var _nolenis = (location.search.match(/[?&]nolenis=1\b/) || [])[0];
+  (function () {
+    var fallbackTest = false;
+    var loading = false;
+    var pending = false;
 
-  if (!_nolenis) {
-    var _lenisInternals = null;
-
-    document.addEventListener('DOMContentLoaded', function () {
-      var lenis = new Lenis({
-        duration: 0.5,
-        easing: function (t) { return Math.min(1, 1.001 - Math.pow(2, -10 * t)); },
-        direction: 'vertical',
-        gestureDirection: 'vertical',
-        smooth: true,
-        mouseMultiplier: 1,
-        smoothTouch: false,
-        touchMultiplier: 2,
-        infinite: false,
+    function settleMermaid(wrappers) {
+      wrappers.forEach(function (wrapper) {
+        wrapper.setAttribute('data-mermaid-settled', '');
       });
+      document.dispatchEvent(new Event('site:mermaid-settled'));
+    }
 
-      window.lenis = lenis;
-
-      _lenisInternals = { t: window.t, i: window.i, e: window.e, s: window.s };
-
-      var _wrapGlobals = function (fn) {
-        return function () {
-          var _sT = window.t, _sI = window.i, _sE = window.e, _sS = window.s;
-          window.t = _lenisInternals.t; window.i = _lenisInternals.i;
-          window.e = _lenisInternals.e; window.s = _lenisInternals.s;
-          try { return fn.apply(this, arguments); }
-          finally { window.t = _sT; window.i = _sI; window.e = _sE; window.s = _sS; }
-        };
-      };
-
-      if (lenis.virtualScroll && lenis.virtualScroll.emitter && lenis.virtualScroll.emitter.events) {
-        var scrollCbs = lenis.virtualScroll.emitter.events['scroll'];
-        if (scrollCbs && scrollCbs.length > 0) scrollCbs[0] = _wrapGlobals(scrollCbs[0]);
-      }
-
-      var _rafId = null;
-      function raf(time) {
-        if (window.lenis === lenis) {
-          var _sT = window.t, _sI = window.i, _sE = window.e, _sS = window.s;
-          window.t = _lenisInternals.t; window.i = _lenisInternals.i;
-          window.e = _lenisInternals.e; window.s = _lenisInternals.s;
-
-          lenis.raf(time);
-
-          window.t = _sT; window.i = _sI; window.e = _sE; window.s = _sS;
-          _rafId = requestAnimationFrame(raf);
+    function fallbackNow(wrappers) {
+      wrappers.forEach(function (wrapper) {
+        var fallback = wrapper.querySelector('.mermaid-fallback-js');
+        if (fallback) {
+          wrapper.innerHTML = fallback.outerHTML;
+          var element = wrapper.firstElementChild;
+          if (element) element.classList.remove('mermaid-fallback-js');
         }
+      });
+      settleMermaid(wrappers);
+    }
+
+    function prepareNodes(elements) {
+      var isMobile = window.matchMedia('(width < 48rem)').matches;
+      if (!isMobile) return;
+
+      elements.forEach(function (element) {
+        var text = element.textContent || '';
+        if (text.includes('%% responsive')) {
+          element.textContent = text
+            .replace(/flowchart\s+LR/, 'flowchart TD')
+            .replace(/graph\s+LR/, 'graph TD');
+        }
+      });
+    }
+
+    async function render(elements, wrappers) {
+      try {
+        mermaid.initialize({ startOnLoad: false, theme: 'default' });
+        prepareNodes(elements);
+        await mermaid.run({ nodes: elements });
+      } catch (e) {
+        fallbackNow(wrappers);
+        return;
       }
-      _rafId = requestAnimationFrame(raf);
-    });
-  } else {
-    console.log('[Lenis] 已通过 ?nolenis=1 禁用，使用原生滚动');
-  }
-  
-</script>
+      elements.forEach(function (element) {
+        if (element.isConnected && element.querySelector('svg')) {
+          window.createReaderScrollbar(element, { axis: 'x', nativeWheel: true });
+        }
+      });
+      settleMermaid(wrappers);
+    }
 
-{{/*  Mermaid  */}}
-<script>
-  // 测试开关
-  var MERMAID_FALLBACK_TEST = false;
+    function initMermaid() {
+      var elements = document.querySelectorAll('.mermaid');
+      if (!elements.length) return;
 
-  document.addEventListener('DOMContentLoaded', function() {
-    var mermaidElements = document.querySelectorAll('.mermaid');
-
-    if (mermaidElements.length > 0) {
-      var wrapperRefs = [];
-      mermaidElements.forEach(function(el) {
-        var w = el.closest('.mermaid-wrapper');
-        if (w) wrapperRefs.push(w);
+      var wrappers = [];
+      elements.forEach(function (element) {
+        var wrapper = element.closest('.mermaid-wrapper');
+        if (wrapper) wrappers.push(wrapper);
       });
 
-      // TEST (/?mfallback=true/false/)
-      if (MERMAID_FALLBACK_TEST) {
-        var mf = (location.search.match(/[?&]mfallback=(true|false)\b/) || [])[1];
-        if (mf === 'true') { fallbackNow(wrapperRefs); return; }
-        if (mf === 'false') { return; }
+      if (fallbackTest) {
+        var mode = (location.search.match(/[?&]mfallback=(true|false)\b/) || [])[1];
+        if (mode === 'true') { fallbackNow(wrappers); return; }
+        if (mode === 'false') { return; }
       }
+
+      if (window.mermaid) {
+        render(elements, wrappers);
+        return;
+      }
+
+      if (loading) {
+        pending = true;
+        return;
+      }
+      loading = true;
 
       var script = document.createElement('script');
       script.src = 'https://cdn.jsdelivr.net/npm/mermaid@11.16.1/dist/mermaid.min.js';
       script.integrity = 'sha384-aBQXj4hK6Jm05i7aQAsUV3bLdSUrHX1BGYfMB0166TtWt/RRaw+h0Eelme9OCOvy';
       script.crossOrigin = 'anonymous';
 
-      script.onload = async function() {
-        try {
-          mermaid.initialize({ startOnLoad: false, theme: 'default' });
+      script.onload = function () {
+        loading = false;
+        render(elements, wrappers);
 
-          // 响应式 flowchart（包含 %% responsive 标记）
-          var isMobile = window.matchMedia('(max-width: 767px)').matches;
-          if (isMobile) {
-            mermaidElements.forEach(function(el) {
-              var text = el.textContent || '';
-              if (text.includes('%% responsive')) {
-                el.textContent = text
-                  .replace(/flowchart\s+LR/, 'flowchart TD')
-                  .replace(/graph\s+LR/, 'graph TD');
-              }
-            });
-          }
-
-          await mermaid.run({ nodes: mermaidElements });
-        } catch (e) {
-          fallbackNow(wrapperRefs);
+        if (pending) {
+          pending = false;
+          initMermaid();
         }
       };
 
-      script.onerror = function() {
-        fallbackNow(wrapperRefs);
+      script.onerror = function () {
+        loading = false;
+        fallbackNow(wrappers);
       };
 
       document.body.appendChild(script);
     }
-  });
 
-  function fallbackNow(wrappers) {
-    wrappers.forEach(function(wrapper) {
-      var fb = wrapper.querySelector('.mermaid-fallback-js');
-      if (fb) {
-        wrapper.innerHTML = fb.outerHTML;
-        var el = wrapper.firstElementChild;
-        if (el) el.classList.remove('mermaid-fallback-js');
-      }
-    });
-  }
+    window.pageReady(initMermaid);
+    document.addEventListener('site:page', initMermaid);
+  })();
 </script>
 
 {{ if hugo.IsProduction }}
-  {{/*  Vercel Analytics  */}}
+  
   <script defer src="/_vercel/insights/script.js"></script>
   
-  {{/*  Vercel Speed Insights  */}}
+  
   <script defer src="/_vercel/speed-insights/script.js"></script>
 {{ end }}

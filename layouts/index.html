@@ -2,4 +2,10 @@
 
 {{ partial "home.html" (dict "page" .) }}
 
+{{ $js := resources.Get "js/home.js" }}
+{{ if hugo.IsProduction }}
+  {{ $js = $js | minify | fingerprint }}
+{{ end }}
+<script src="{{ $js.RelPermalink }}{{ if not hugo.IsProduction }}?v={{ now.Unix }}{{ end }}" {{ if hugo.IsProduction }}integrity="{{ $js.Data.Integrity }}"{{ end }} defer></script>
+
 {{ end }}

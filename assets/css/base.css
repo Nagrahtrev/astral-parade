@@ -1,0 +1,226 @@
+/* ============================================================
+   Base
+   ============================================================ */
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    overflow-x: hidden;
+    font-family: var(--font-primary);
+    background-color: var(--my-color-paper);
+    color: var(--my-color-black);
+    min-height: 100svh;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background-image: var(--paper-texture, url("/images/visuals/paper-1.png"));
+    background-size: 150px auto;
+    background-repeat: repeat;
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-primary);
+    overflow-wrap: anywhere;
+  }
+
+  a {
+    color: inherit;
+  }
+
+  button {
+    font: inherit;
+  }
+}
+
+::selection { background-color: #80808050 !important; }
+::-moz-selection { background-color: #80808050 !important; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #02020308; }
+::-webkit-scrollbar-thumb:hover { background-color: #02020352; }
+
+::-webkit-scrollbar-thumb {
+  background-color: #02020323;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-button {
+  display: block;
+  height: 14px;
+  background-color: transparent;
+}
+
+::-webkit-scrollbar-button:single-button:vertical:decrement {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='rgba(2,2,3,0.4)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E:%3Cpath d='M18 15l-6-6-6 6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 8px;
+}
+
+::-webkit-scrollbar-button:single-button:vertical:increment {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='rgba(2,2,3,0.4)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 8px;
+}
+
+::-webkit-scrollbar-button:hover { filter: brightness(0.6); }
+
+
+body.layout-fixed {
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body.layout-fixed::-webkit-scrollbar { display: none; }
+body.layout-fixed { scrollbar-width: none; }
+
+@media (width < 64rem) {
+  body::-webkit-scrollbar { display: none; }
+  body { scrollbar-width: none; }
+}
+
+/* ============================================================
+   Shell
+   ============================================================ */
+
+.site-shell {
+  position: relative;
+  z-index: 2;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+.site-main {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+@layer base {
+  .page-frame {
+    width: 100%;
+    max-width: var(--content-max);
+    margin-inline: auto;
+    padding-inline: var(--page-x);
+  }
+
+  .page-frame--wide {
+    max-width: var(--content-max);
+  }
+}
+
+@media not (min-width: 48rem) {
+  #mobile-navigation {
+    order: 2;
+  }
+}
+
+::-webkit-scrollbar-thumb:vertical,
+::-webkit-scrollbar-thumb:vertical:hover {
+  background: transparent url('/images/visuals/scrollbar.svg') center / 100% 100% no-repeat;
+  border: 0;
+  border-radius: 0;
+}
+
+::-webkit-scrollbar-thumb:horizontal,
+::-webkit-scrollbar-thumb:horizontal:hover {
+  background: transparent url('/images/visuals/scrollbar-horizontal.svg') center / 100% 100% no-repeat;
+  border: 0;
+  border-radius: 0;
+}
+
+/* ============================================================
+   Regions
+   ============================================================ */
+
+body.layout-fixed.layout-regions .site-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+body.layout-fixed.layout-regions-centered .site-shell {
+  grid-template-rows: minmax(max-content, 1fr) max-content minmax(max-content, 1fr);
+}
+
+body.layout-fixed.layout-regions-reader .site-shell {
+  grid-template-rows: auto minmax(3lh, 1fr) auto;
+}
+
+body.layout-regions.mobile-menu-open .site-shell {
+  overflow-y: hidden;
+}
+
+body.layout-fixed.layout-regions .site-main,
+body.layout-fixed.layout-regions .site-main > .page-frame[data-layout] {
+  display: grid;
+  grid-column: 1;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  min-height: 0;
+  overflow: visible;
+}
+
+body.layout-fixed.layout-regions .site-main > .page-frame[data-layout] {
+  padding-block: 0;
+}
+
+body.layout-regions [data-layout-main] {
+  grid-row: 2;
+  min-height: 0;
+  min-width: 0;
+}
+
+body.layout-regions [data-layout="centered"] > [data-layout-main] {
+  padding-block: 1.5rem;
+}
+
+body.layout-regions .site-main :is(.page-frame[data-layout], [data-single-desktop], [data-single-mobile]) > [data-layout-controls] {
+  grid-row: 3;
+  align-self: end;
+  padding-top: var(--region-bottom-gap);
+  padding-bottom: max(var(--region-bottom-edge), env(safe-area-inset-bottom, 0px));
+}
+
+@media not (min-width: 48rem) {
+  body.layout-regions {
+    --region-top-edge: calc(1.1rem + 2px);
+    --region-top-gap: 21px;
+    --region-bottom-gap: 1.6875rem;
+    --region-bottom-edge: 0px;
+  }
+
+  body.layout-regions [data-layout="centered"] > [data-layout-main] {
+    padding-block: 1rem;
+  }
+
+  body.layout-regions .site-main :is(.page-frame[data-layout], [data-single-desktop], [data-single-mobile]) > [data-layout-controls] {
+    grid-row: 1;
+    align-self: start;
+    padding-top: max(var(--region-top-edge), env(safe-area-inset-top, 0px));
+    padding-bottom: var(--region-top-gap);
+  }
+}

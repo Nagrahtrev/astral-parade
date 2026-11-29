@@ -1,4 +1,4 @@
-document.addEventListener('DOMContentLoaded', () => {
+window.pageReady(() => {
   const players = document.querySelectorAll('.inline-audio-player');
   if (players.length === 0) return;
 
@@ -29,10 +29,11 @@ document.addEventListener('DOMContentLoaded', () => {
     activeDrag = null;
   };
 
-  window.addEventListener('mousemove', onDragMove, { passive: true });
-  window.addEventListener('mouseup', onDragEnd);
-  window.addEventListener('touchmove', onDragMove, { passive: true });
-  window.addEventListener('touchend', onDragEnd);
+  const pageSignal = window.__pageAbort?.signal;
+  window.addEventListener('mousemove', onDragMove, { passive: true, signal: pageSignal });
+  window.addEventListener('mouseup', onDragEnd, { signal: pageSignal });
+  window.addEventListener('touchmove', onDragMove, { passive: true, signal: pageSignal });
+  window.addEventListener('touchend', onDragEnd, { signal: pageSignal });
 
   const clamp = (v) => Math.max(0, Math.min(1, v));
 
@@ -208,7 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return 0;
     };
 
-    // 桌面端鼠标悬停在标题时暂停滚动
+     
     if (hasHover) {
       titleWrapper.addEventListener('mouseenter', () => {
         marqueePaused = true;

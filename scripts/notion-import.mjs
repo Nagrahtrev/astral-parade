@@ -13,7 +13,7 @@
 
 import { Client } from "@notionhq/client";
 import { NotionToMarkdown } from "notion-to-md";
-import { writeFileSync, mkdirSync, existsSync, unlinkSync } from "fs";
+import { writeFileSync, readFileSync, mkdirSync, existsSync, unlinkSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { spawnSync } from "child_process";
@@ -759,6 +759,24 @@ function postProcess(mdString, imageMap, audioMap = new Map()) {
 let notion;
 let n2m;
 
+function preserveRouting(frontMatter, existingContent) {
+  const match = existingContent.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  if (!match) return frontMatter;
+
+  const lines = match[1].split(/\r?\n/);
+  const fields = [];
+  for (let index = 0; index < lines.length; index++) {
+    if (!/^(slug|aliases):/.test(lines[index])) continue;
+    const start = index;
+    while (index + 1 < lines.length && /^(?:[\s#-]|$)/.test(lines[index + 1])) index++;
+    fields.push(lines.slice(start, index + 1).join("\n").trimEnd());
+  }
+
+  return fields.length
+    ? frontMatter.replace(/^---\n/, `---\n${fields.join("\n")}\n`)
+    : frontMatter;
+}
+
 // 转换单个页面 -> 写入 content/blog/<number>.md
 async function convertPage(pageId) {
   imageTasks.length = 0;
@@ -846,8 +864,11 @@ async function convertPage(pageId) {
   const finalMd = postProcess(rawMd, imageMap, audioMap);
 
   // 8. 写入文件
-  const fullContent = meta.frontMatter + "\n" + finalMd + "\n";
   const outputPath = join(PROJECT_ROOT, "content", "blog", `${meta.number}.md`);
+  const frontMatter = FORCE && existsSync(outputPath)
+    ? preserveRouting(meta.frontMatter, readFileSync(outputPath, "utf-8"))
+    : meta.frontMatter;
+  const fullContent = frontMatter + "\n" + finalMd + "\n";
 
   if (DRY_RUN) {
     console.log(`[DRY RUN] -> ${outputPath}`);

@@ -1,0 +1,73 @@
+<section data-layout="reader" data-article-frame data-page-wipe class="page-frame page-frame--wide relative flex min-h-0 flex-col">
+  {{ partial "shared/roman-svg-defs.html" . }}
+
+  <div data-layout-main data-page-wipe-content class="relative flex min-h-0 flex-1 flex-col gap-3">
+
+    <div class="relative min-h-0 flex-1">
+
+{{/* ============================================================
+     article
+     ============================================================ */}}
+      <div data-article-shell data-mobile-page-fade class="relative mx-auto flex h-full min-h-0 w-full max-w-350 flex-col">
+
+        <div data-article-scroll
+             tabindex="0"
+             class="min-h-0 flex-1 overflow-y-auto overscroll-contain xl:ml-10 outline-none">
+
+          <div class="mx-auto w-full max-w-[700px] pt-4 md:pt-7 md:pb-6">
+
+            <header data-transition-row data-row-order="1" class="flex flex-col gap-[18px]">
+              <h1 data-page-wipe-text class="m-0 font-primary text-[20px] font-light leading-[1.4] tracking-[0.01em] [overflow-wrap:anywhere]">
+                {{ .Title }}
+              </h1>
+            </header>
+
+            <article data-transition-row data-page-wipe-prose data-row-order="0" class="article-content prose mt-[50px] md:mt-[100px] max-w-none">
+              {{ .Content }}
+            </article>
+
+          </div>
+
+        </div>
+
+        <div data-scrollbar aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-1 opacity-0 transition-opacity">
+          <div data-scrollbar-thumb class="pointer-events-auto absolute right-0 top-0 w-full cursor-grab bg-color-black/30 transition-colors hover:bg-color-black/50"></div>
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+{{/* ---- footer ---- */}}
+  <footer data-layout-controls data-transition-fade data-page-wipe-footer class="flex flex-none items-end justify-between gap-3">
+    <div class="footer-left">
+      <a href="{{ "/" | relURL }}"
+         data-back data-page-wipe-control
+         data-back-fallback="{{ "/" | relURL }}"
+         data-back-root-falls-back="false"
+         class="filter-btn text-color-black/35 no-underline hover-short-color">
+        Back
+      </a>
+    </div>
+
+    <div class="md:hidden">
+      {{ partial "shared/privacy-lang-switch.html" . }}
+    </div>
+    {{ partial "legacy/lang-switch.html" (dict "mode" "privacy" "lang" (default "en" .Params.locale)) }}
+  </footer>
+
+</section>
+
+{{ $js := resources.Get "js/blog-single.js" }}
+{{ if hugo.IsProduction }}
+  {{ $js = $js | minify | fingerprint }}
+{{ end }}
+<script src="{{ $js.RelPermalink }}{{ if not hugo.IsProduction }}?v={{ now.Unix }}{{ end }}" {{ if hugo.IsProduction }}integrity="{{ $js.Data.Integrity }}"{{ end }}></script>
+
+{{ $js := resources.Get "js/prose-controller.js" }}
+{{ if hugo.IsProduction }}
+  {{ $js = $js | minify | fingerprint }}
+{{ end }}
+<script src="{{ $js.RelPermalink }}{{ if not hugo.IsProduction }}?v={{ now.Unix }}{{ end }}" {{ if hugo.IsProduction }}integrity="{{ $js.Data.Integrity }}"{{ end }}></script>

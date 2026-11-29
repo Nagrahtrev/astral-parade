@@ -1,0 +1,8 @@
+{{- $n := int . -}}
+{{- if and (ge $n 1) (le $n 20) -}}
+  <svg class="roman-numeral" viewBox="0 0 48 28" aria-hidden="true" focusable="false" preserveAspectRatio="xMidYMid meet">
+    <use href="#roman-{{ $n }}"></use>
+  </svg>
+{{- else -}}
+  {{- $n -}}
+{{- end -}}

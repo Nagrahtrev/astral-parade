@@ -1,0 +1,30 @@
+
+
+{{ $twikoo := site.Params.twikoo }}
+{{ $enabled := $twikoo.enable | default false }}
+{{ $pageEnabled := ne .Params.comments false }}
+
+{{ if and $enabled $pageEnabled }}
+
+  {{ $envId := $twikoo.envId | default "" }}
+  {{ $region := $twikoo.region | default "" }}
+  {{ $lang := "en" }}
+
+  <section data-transition-row data-row-order="0" id="twikoo-comments" class="twikoo-comments mt-30" aria-label="评论区">
+
+    <div id="twikoo-sentinel" aria-hidden="true"></div>
+
+    <div id="tcomment"
+         data-env-id="{{ $envId }}"
+         data-region="{{ $region }}"
+         data-lang="{{ $lang }}"></div>
+
+    {{ $commentsJS := resources.Get "js/comments.js" }}
+    {{ if hugo.IsProduction }}
+      {{ $commentsJS = $commentsJS | minify | fingerprint }}
+    {{ end }}
+    <script src="{{ $commentsJS.RelPermalink }}{{ if not hugo.IsProduction }}?v={{ now.Unix }}{{ end }}" {{ if hugo.IsProduction }}integrity="{{ $commentsJS.Data.Integrity }}"{{ end }} defer></script>
+
+  </section>
+
+{{ end }}

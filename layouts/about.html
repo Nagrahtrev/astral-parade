@@ -1,133 +1,197 @@
 {{ define "main" }}
 
-<section class="relative w-full h-screen md:min-h-250 min-h-230 overflow-hidden flex items-center justify-center mt-0">
+{{ $content := printf "%s" .Content }}
+{{ $content = printf "%s" (partial "shared/brand-text.html" $content) }}
+{{ $parts := split $content "<h2" }}
+{{ $introHTML := index $parts 0 }}
+{{ $chapters := slice }}
 
-  {{/*  手机端背景  */}}
-  <div class="md:hidden absolute inset-0 w-full h-full pointer-events-none z-0 grayscale">
-    <img src="/images/gear-2.webp" alt="about-1"
-         class="w-full h-full object-cover object-[right_center] opacity-50"
-         aria-hidden="true" decoding="async" />
-    <div class="absolute inset-0 w-full h-full bg-color-white/80 backdrop-blur-sm"></div>
-  </div>
+{{ range $i, $part := after 1 $parts }}
+  {{ $html := printf "<h2%s" $part }}
+  {{ $heading := findRE "(?s)<h2[^>]*>.*?</h2>" $html 1 }}
+  {{ $title := "" }}
+  {{ with $heading }}
+    {{ $title = (index . 0) | plainify | htmlUnescape }}
+  {{ end }}
+  {{ $html = replaceRE "(?s)<h2[^>]*>.*?</h2>" "" $html }}
+  {{ if eq $i 0 }}
+    {{ $html = printf "%s%s" $introHTML $html }}
+  {{ end }}
+  {{ $chapters = $chapters | append (dict "title" $title "html" $html) }}
+{{ end }}
 
-  {{/*  背景图  */}}
-  <div class="hidden md:block absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-640 h-360 pointer-events-none z-0">
+{{ $contentEn := printf "%s" (.Params.details_en | markdownify) }}
+{{ $contentEn = printf "%s" (partial "shared/brand-text.html" $contentEn) }}
+{{ $partsEn := split $contentEn "<h2" }}
+{{ $introEn := index $partsEn 0 }}
+{{ $chaptersEn := slice }}
 
-    {{/* 左上 */}}
-    <div class="absolute scale-79 top-[10%] left-[6%] w-[40%] aspect-16/10 group pointer-events-auto">
-      <img src="/images/gear-1.webp" alt="about-1" class="w-full h-full object-cover object-[100%_100%] grayscale opacity-80 transition duration-400 group-hover:opacity-100" decoding="async">
-    </div>
+{{ range $i, $part := after 1 $partsEn }}
+  {{ $html := printf "<h2%s" $part }}
+  {{ $heading := findRE "(?s)<h2[^>]*>.*?</h2>" $html 1 }}
+  {{ $title := "" }}
+  {{ with $heading }}
+    {{ $title = (index . 0) | plainify | htmlUnescape }}
+  {{ end }}
+  {{ $html = replaceRE "(?s)<h2[^>]*>.*?</h2>" "" $html }}
+  {{ if eq $i 0 }}
+    {{ $html = printf "%s%s" $introEn $html }}
+  {{ end }}
+  {{ $chaptersEn = $chaptersEn | append (dict "title" $title "html" $html) }}
+{{ end }}
 
-    {{/* 右上 */}}
-    <div class="absolute scale-80 top-[17%] right-[2.5%] w-[35%] aspect-14/8 group pointer-events-auto">
-      <div class="absolute inset-0 bg-color-red mix-blend-multiply opacity-50 group-hover:opacity-70 transition duration-400 z-10"></div>
-      <img src="/images/profile-2.webp" alt="about-2" class="w-full h-full object-cover object-[50%_55%] grayscale opacity-80 group-hover:opacity-100 transition duration-400" decoding="async">
-    </div>
+<section data-layout="centered" class="page-frame page-frame--wide flex min-h-0 flex-col" data-about-frame data-page-wipe>
 
-    {{/* 中央 */}}
-    <div class="absolute scale-78 top-[25%] left-[45%] w-[18%] aspect-5/8 pointer-events-auto">
-      <img src="/images/profile-1.webp" alt="about-3" class="w-full h-full object-cover object-center grayscale opacity-70" decoding="async" loading="lazy">
-    </div>
+{{/* ============================================================
+     intro
+     ============================================================ */}}
+  <div data-layout-main data-page-wipe-content class="optical-center about-view is-active flex min-h-0 flex-1 items-center justify-center" data-about-view="intro">
+    <div class="mx-auto primary-axes">
+      {{ $descEn := .Params.description_en }}
+      {{ $descZh := .Params.description }}
 
-    {{/* 左下 */}}
-    <div class="absolute scale-82 bottom-[18.5%] left-[15%] w-[30%] aspect-11/5 group pointer-events-auto">
-      <img src="/images/profile-2.webp" alt="about-4" class="w-full h-full object-cover object-[50%_100%] grayscale opacity-80 group-hover:opacity-100 transition duration-400" decoding="async">
-    </div>
-
-    {{/* 右下 */}}
-    <div class="absolute scale-80 bottom-[19%] right-[11.5%] w-[25%] aspect-5/4 group pointer-events-auto">
-      <img src="/images/gear-2.webp" alt="about-5" class="w-full h-full object-cover object-[50%_55%] grayscale opacity-80 group-hover:opacity-100 transition duration-400" decoding="async">
-    </div>
-
-  </div>
-
-  <div id="intro-card" class="relative z-10 w-full max-w-5xl mx-auto md:px-6 px-0 flex justify-center items-center pointer-events-none">
-
-    {{/*  简介  */}}
-    <div class="pointer-events-auto flex flex-col items-center bg-transparent md:bg-color-white/60 md:backdrop-blur-md md:px-10 md:py-16 px-4 py-0 w-full max-w-2xl md:border-2 md:border-color-black/80 -mt-10 md:-mt-23">
-
-      <div class="font-bgsans text-[80px] lg:text-[90px] xl:text-[105px] font-bold text-left uppercase tracking-tighter leading-none mb-6 text-color-black select-none">
-        NOVA<br>
-        AT ITS<br>
-        ZENITH.
+      <div id="desc-en" lang="en">
+        {{ $lineOrderEn := 0 }}
+        {{ range split $descEn "<br>" }}
+          {{ if eq (strings.TrimSpace .) "" }}
+            <span aria-hidden="true"></span>
+          {{ else }}
+            <span data-transition-row data-page-wipe-text data-row-order="{{ $lineOrderEn }}">{{ partial "shared/brand-text.html" . }}</span>
+            {{ $lineOrderEn = add $lineOrderEn 1 }}
+          {{ end }}
+        {{ end }}
       </div>
 
-      <h1 class="xl:text-[13px] lg:text-[12px] text-[11px] font-mono font-bold text-center tracking-[0.2em] uppercase text-color-red mb-8 select-none">
-        Astral Parade // About
-      </h1>
-
-      <div class="md:text-[16px] text-[14px] font-ntserif text-center text-color-dgray tracking-tight leading-[1.63] mb-12 max-w-[90%] [&_a]:underline [&_a]:decoration-dashed [&_a]:decoration-color-red/80 [&_a]:underline-offset-4">
-        <div id="desc-zh">{{ .Params.description | safeHTML }}</div>
-        <div id="desc-en" style="display:none">{{ .Params.description_en | safeHTML }}</div>
+      <div id="desc-zh" lang="zh-CN" style="display:none">
+        {{ $lineOrderZh := 0 }}
+        {{ range split $descZh "<br>" }}
+          {{ if eq (strings.TrimSpace .) "" }}
+            <span aria-hidden="true"></span>
+          {{ else }}
+            <span data-transition-row data-page-wipe-text data-row-order="{{ $lineOrderZh }}">{{ partial "shared/brand-text.html" . }}</span>
+            {{ $lineOrderZh = add $lineOrderZh 1 }}
+          {{ end }}
+        {{ end }}
       </div>
-      
-      {{/*  切换语言  */}}
-      <div class="font-smsans text-[13px] tracking-widest uppercase whitespace-nowrap select-none mb-2">
-        <span id="lang-zh" class="text-color-black/60" style="cursor:default" onclick="switchAboutLang('zh')">ZH</span>
-        <span class="text-color-black/20">/</span>
-        <span id="lang-en" class="text-color-black/20 hover:text-color-black/35 transition-colors ease-out duration-200" style="cursor:pointer" onclick="switchAboutLang('en')">EN</span>
+      <script>
+        if (window.siteLanguage.about() === 'zh') {
+          document.getElementById('desc-en').style.display = 'none';
+          document.getElementById('desc-zh').style.display = 'block';
+        }
+      </script>
+    </div>
+  </div>
+
+{{/* ============================================================
+     details
+     ============================================================ */}}
+  <div data-layout-main data-page-wipe-content class="optical-center about-view overflow-hidden" data-about-view="details">
+    <div class="mx-auto grid min-h-0 w-full max-w-[1100px] flex-1 grid-cols-12 gap-4 md:gap-[72px] max-md:flex max-md:flex-col" data-about-surface>
+
+      <aside id="about-chapters" class="col-span-3 flex min-h-0 items-center max-md:col-span-12" data-about-directory>
+        <div data-transition-sequence data-chapter-nav="zh" class="hidden w-full flex-col gap-[0.2rem]" role="tablist" aria-orientation="vertical" aria-label="About chapters">
+          {{ range $i, $chapter := $chapters }}
+            <button type="button"
+                    data-transition-row data-page-wipe-element class="about-chapter-btn select-none"
+                    data-about-chapter="{{ $i }}"
+                    data-chapter-lang="zh"
+                    data-title="{{ .title }}"
+                    id="about-tab-zh-{{ $i }}"
+                    aria-controls="about-panel-zh-{{ $i }}"
+                    role="tab"
+                    aria-selected="false">
+              {{ printf "%02d" (add $i 1) }} / {{ .title }}
+            </button>
+          {{ end }}
+        </div>
+
+        <div data-transition-sequence data-chapter-nav="en" class="flex w-full flex-col gap-[0.2rem]" role="tablist" aria-orientation="vertical" aria-label="About chapters">
+          {{ range $i, $chapter := $chaptersEn }}
+            <button type="button"
+                    data-transition-row data-page-wipe-element class="about-chapter-btn{{ if eq $i 0 }} is-active{{ end }}"
+                    data-about-chapter="{{ $i }}"
+                    data-chapter-lang="en"
+                    data-title="{{ .title }}"
+                    id="about-tab-en-{{ $i }}"
+                    aria-controls="about-panel-en-{{ $i }}"
+                    role="tab"
+                    aria-selected="{{ if eq $i 0 }}true{{ else }}false{{ end }}">
+              {{ printf "%02d" (add $i 1) }} / {{ .title }}
+            </button>
+          {{ end }}
+        </div>
+      </aside>
+
+      <div data-transition-sequence class="col-span-9 flex min-h-0 flex-col justify-center max-md:col-span-12" data-about-reader data-reader-scroll>
+        <div data-transition-row class="flex flex-none flex-wrap items-center justify-between gap-[0.6rem] pb-[1.5rem] max-md:hidden">
+          <span data-page-wipe-text class="min-w-0 font-primary text-[25px] font-normal leading-[1.4] tracking-[-0.01em] text-color-black [overflow-wrap:anywhere]" data-about-chapter-label tabindex="-1" role="heading" aria-level="2">{{ if $chaptersEn }}{{ (index $chaptersEn 0).title }}{{ end }}</span>
+        </div>
+
+        <div class="min-h-0 overflow-hidden" data-about-panels>
+          {{ range $i, $chapter := $chaptersEn }}
+            {{ $twoCol := in (slice 0 2 3) $i }}
+            <article id="about-panel-en-{{ $i }}" lang="en" role="tabpanel" aria-labelledby="about-tab-en-{{ $i }}" class="about-chapter{{ if eq $i 0 }} is-active{{ end }}" data-about-chapter-panel="{{ $i }}" data-chapter-lang="en">
+              <h2 data-page-wipe-text id="about-heading-en-{{ $i }}" class="m-0 mb-[1.6rem] font-primary text-[22px] font-normal leading-[1.4] tracking-[-0.01em] text-color-black [overflow-wrap:anywhere] md:hidden">{{ .title }}</h2>
+              <div data-page-wipe-prose class="about-chapter-content{{ if $twoCol }} is-two-col{{ end }}">
+                {{ .html | safeHTML }}
+              </div>
+            </article>
+          {{ end }}
+
+          {{ range $i, $chapter := $chapters }}
+            {{ $twoCol := in (slice 0 2 3) $i }}
+            <article id="about-panel-zh-{{ $i }}" lang="zh-CN" role="tabpanel" aria-labelledby="about-tab-zh-{{ $i }}" class="about-chapter" data-about-chapter-panel="{{ $i }}" data-chapter-lang="zh">
+              <h2 data-page-wipe-text id="about-heading-zh-{{ $i }}" class="m-0 mb-[1.6rem] font-primary text-[22px] font-normal leading-[1.4] tracking-[-0.01em] text-color-black [overflow-wrap:anywhere] md:hidden">{{ .title }}</h2>
+              <div data-page-wipe-prose class="about-chapter-content{{ if $twoCol }} is-two-col{{ end }}">
+                {{ .html | safeHTML }}
+              </div>
+            </article>
+          {{ end }}
+        </div>
       </div>
 
     </div>
   </div>
+
+{{/* ---- footer ---- */}}
+  <footer data-layout-controls data-about-footer data-transition-fade data-page-wipe-footer class="grid flex-none grid-cols-12 gap-3 md:gap-4 max-md:flex max-md:items-baseline max-md:justify-between max-md:whitespace-nowrap">
+
+    <div class="footer-left col-span-6 max-md:col-span-12">
+      <button type="button" data-page-wipe-control class="filter-btn is-active text-color-black/35 hover-short-color [&.is-active]:text-color-black" data-about-view-btn="intro">Intro</button>
+      <button type="button" data-page-wipe-control class="filter-btn text-color-black/35 hover-short-color [&.is-active]:text-color-black" data-about-view-btn="details">Details</button>
+    </div>
+
+    <a href="mailto:{{ site.Params.email }}" data-page-wipe-control class="meta-label col-start-8 col-span-3 self-end pb-0.5 text-color-black/60 no-underline hover-short-color hover:text-color-black max-md:hidden">{{ site.Params.email }}</a>
+
+    {{ partial "legacy/lang-switch.html" (dict "mode" "about") }}
+
+    <a href="{{ "privacy/" | relURL }}" data-page-wipe-control data-language-preference
+       aria-label="Privacy Policy"
+       class="privacy-link meta-label col-start-11 col-span-2 inline-grid self-end justify-self-end pb-0.5 whitespace-nowrap text-right no-underline hover-short-color hover:text-color-black max-md:hidden">
+      <span class="privacy-copyright col-start-1 row-start-1">© Astral Parade</span>
+      <span class="privacy-policy col-start-1 row-start-1" aria-hidden="true">Privacy Policy</span>
+    </a>
+
+    <button type="button" data-lang-switch data-about-lang data-transition-fade data-page-wipe-control aria-label="Switch to Chinese" class="flex flex-none cursor-pointer border-0 bg-transparent p-0 items-center gap-2 md:hidden select-none">
+      <span class="about-lang-btn is-active text-[10px] uppercase tracking-[0.16em]" data-lang-code="en">EN</span>
+      <span aria-hidden="true" class="text-[10px]">/</span>
+      <span class="about-lang-btn text-[10px] uppercase tracking-[0.16em]" data-lang-code="zh">ZH</span>
+    </button>
+
+  </footer>
+
 </section>
 
-{{/*  详细介绍  */}}
-<section class="w-full border-t border-color-black/90 py-42 flex justify-center mb-20">
-  <div class="max-w-2xl w-full px-6 flex flex-col items-center">
-
-    {{/*  头像  */}}
-    <div id="avatar-trigger" class="relative group w-48 h-48 md:w-56 md:h-56 aspect-square mb-12 border-[0.5px] border-color-black/20 p-3 bg-color-black/2 cursor-crosshair shadow-[0_10px_30px_rgba(0,0,0,0.03)]">
-
-      {{/*  边角  */}}
-      <div class="absolute top-2 left-2 w-2 h-2 border-t-[0.5px] border-l-[0.5px] border-color-black/40 z-30"></div>
-      <div class="absolute top-2 right-2 w-2 h-2 border-t-[0.5px] border-r-[0.5px] border-color-black/40 z-30"></div>
-      <div class="absolute bottom-2 left-2 w-2 h-2 border-b-[0.5px] border-l-[0.5px] border-color-black/40 z-30"></div>
-      <div class="absolute bottom-2 right-2 w-2 h-2 border-b-[0.5px] border-r-[0.5px] border-color-black/40 z-30"></div>
-
-      {{/*  图片渐变 
-      <div class="relative w-full h-full overflow-hidden z-10 border-[0.5px] border-color-black/10">
-
-        <img src="/images/profile-1.webp" alt="Profile"
-             class="absolute inset-0 w-full h-full object-cover transition-opacity delay-1000 duration-500 ease-in-out opacity-100 group-hover:opacity-0 z-10" decoding="async">
-
-        <img src="/images/profile-egg.webp" alt="?"
-             class="absolute inset-0 w-full h-full object-cover transition-all delay-1000 duration-500 ease-in-out opacity-0 group-hover:opacity-100 group-hover:scale-105 z-0" decoding="async" loading="lazy">
-
-      </div>
-      */}}
-
-      <div class="relative w-full h-full overflow-hidden z-10 border-[0.5px] border-color-black/10">
-        <img src="/images/profile-egg.webp" alt="nova+z"
-             class="absolute inset-0 w-full h-full object-cover" decoding="async">
-      </div>
-
-    </div>
-
-    {{/*  文本部分  */}}
-    <div class="w-full border-b border-color-black/20 pb-8 mb-15 flex flex-col items-center text-center select-none">
-
-      <h2 class="font-bgsans text-[24px] md:text-[30px] font-black uppercase tracking-wider text-color-black mb-4">
-        A Few Things About Me
-      </h2>
-
-      <span class="md:text-[13px] text-[11px] font-mono text-color-red tracking-[0.2em] uppercase mb-5">
-        ////////////
-      </span>
-
-    </div>
-
-    <div class="article-content prose max-w-none w-full">
-      {{ .Content }}
-    </div>
-
-  </div>
-</section>
+{{ $proseJS := resources.Get "js/prose-controller.js" }}
+{{ if hugo.IsProduction }}
+  {{ $proseJS = $proseJS | minify | fingerprint }}
+{{ end }}
+<script src="{{ $proseJS.RelPermalink }}" {{ if hugo.IsProduction }}integrity="{{ $proseJS.Data.Integrity }}" {{ end }}></script>
 
 {{ $js := resources.Get "js/about-controller.js" }}
 {{ if hugo.IsProduction }}
   {{ $js = $js | minify | fingerprint }}
 {{ end }}
-<script src="{{ $js.RelPermalink }}" {{ if hugo.IsProduction }}integrity="{{ $js.Data.Integrity }}"{{ end }}></script>
+<script src="{{ $js.RelPermalink }}" {{ if hugo.IsProduction }}integrity="{{ $js.Data.Integrity }}" {{ end }}></script>
 
 {{ end }}

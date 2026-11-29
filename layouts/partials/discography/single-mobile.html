@@ -1,0 +1,184 @@
+{{ $isRelease := eq .Params.category "Releases" }}
+{{ $credits := .Params.credits }}
+{{ $tracks := .Params.tracklist }}
+{{ $hasTracks := false }}{{ if and $isRelease $tracks }}{{ $hasTracks = true }}{{ end }}
+{{ $hasNotes := false }}{{ if .Content }}{{ $hasNotes = true }}{{ end }}
+{{ $hasCredits := false }}{{ if $credits }}{{ $hasCredits = true }}{{ end }}
+{{ $streamingLinks := partial "shared/streaming-links.html" (dict "links" (.Params.links | default dict) "icons" true) }}
+{{ $hasLinks := ne (strings.TrimSpace (printf "%s" $streamingLinks)) "" }}
+{{ $footerMeta := "" }}
+{{ if $isRelease }}{{ $footerMeta = .Params.catalog }}{{ else }}{{ $footerMeta = .Params.label }}{{ end }}
+
+{{/* ============================================================
+     mobile
+     ============================================================ */}}
+
+<div data-single-mobile data-transition-fade data-transition-motion="fade" class="min-h-0 flex-1 flex-col">
+
+  <div data-layout-main data-single-mobile-main class="relative flex min-h-0 flex-col">
+  <div data-single-mobile-viewport class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+
+    {{/* ---- identity ---- */}}
+
+    <section data-single-mobile-slide="identity" class="single-mobile-slide">
+      <div data-single-mobile-group data-single-mobile-identity class="optical-center my-auto flex w-full flex-col items-center text-center">
+
+        <div class="single-mobile-cover-mask relative aspect-square w-[80px] select-none">
+          <img data-single-mobile-cover data-single-wipe-media
+               src="{{ .Params.image }}"
+               alt="{{ .Title }}"
+               decoding="async"
+               class="h-full w-full object-cover brightness-[0.90] opacity-60">
+        </div>
+
+        <h1 data-single-mobile-title data-single-wipe-text class="m-0 mt-[20px] max-w-[900px] font-primary text-[25px] font-light leading-[1.05] tracking-[-0.03em] [overflow-wrap:anywhere] [text-wrap:balance] cursor-default">
+          {{ .Title }}
+        </h1>
+
+        {{ if and (not $isRelease) }}
+          <div class="mt-[16px] flex w-full max-w-[900px] flex-wrap items-baseline justify-center gap-x-4 gap-y-1">
+            {{ with .Params.from_album }}
+              <span class="single-mobile-meta-mask">
+                <span data-single-mobile-meta data-single-wipe-text class="single-mobile-meta-inner meta-label select-text! cursor-default! normal-case!">｢{{ . }}｣</span>
+              </span>
+            {{ end }}
+          </div>
+        {{ end }}
+
+        <div class="mt-[16px] flex w-full flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
+          {{ with $footerMeta }}
+            <span class="single-mobile-meta-mask">
+              <span data-single-mobile-meta data-single-wipe-text class="single-mobile-meta-inner meta-label select-text! cursor-default!{{ if not $isRelease }} normal-case!{{ end }}">{{ . }}</span>
+            </span>
+          {{ end }}
+          <span class="single-mobile-meta-mask">
+            <span data-single-mobile-meta data-single-wipe-text class="single-mobile-meta-inner meta-label select-text! cursor-default!">{{ .Date.Format "2006.01.02" }}</span>
+          </span>
+        </div>
+
+      </div>
+    </section>
+
+    {{/* ---- tracks ---- */}}
+
+    {{ if $hasTracks }}
+      {{ $trackPageSize := 6 }}
+      {{ $trackPageTotal := int (math.Ceil (div (float (len $tracks)) $trackPageSize)) }}
+      {{ range $pageIndex := seq $trackPageTotal }}
+        <section data-single-mobile-slide="tracks" class="single-mobile-slide" hidden>
+          <div data-single-mobile-group class="optical-center single-mobile-list-stage my-auto flex w-full flex-col gap-3">
+            {{/*  <div class="flex-none text-center">
+              <span class="single-mobile-meta-mask">
+                <span data-single-mobile-heading class="single-mobile-meta-inner meta-label select-none">Tracklist</span>
+              </span>
+            </div>  */}}
+            <div data-single-mobile-scroll class="flex-1">
+              {{ $start := mul (sub $pageIndex 1) $trackPageSize }}
+              {{ range $offset := seq 0 (sub $trackPageSize 1) }}
+                {{ $trackIndex := add $start $offset }}
+                {{ if lt $trackIndex (len $tracks) }}
+                  {{ $track := index $tracks $trackIndex }}
+                  {{ $trackTitle := "" }}
+                  {{ if reflect.IsMap $track }}
+                    {{ $trackTitle = $track.title }}
+                  {{ else }}
+                    {{ $trackTitle = $track }}
+                  {{ end }}
+
+                  <div class="track-row" data-title="{{ $trackTitle }}">
+                    <span data-single-wipe-element class="track-number" aria-label="Track {{ add $trackIndex 1 }}">{{ partial "shared/roman-svg.html" (add $trackIndex 1) }}</span>
+                    <span data-single-wipe-text class="track-title">{{ $trackTitle }}</span>
+                  </div>
+                {{ end }}
+              {{ end }}
+            </div>
+          </div>
+        </section>
+      {{ end }}
+    {{ end }}
+
+    {{/* ---- credits ---- */}}
+
+    {{ if $hasCredits }}
+      {{ $creditPageSize := 7 }}
+      {{ $creditPageTotal := int (math.Ceil (div (float (len $credits)) $creditPageSize)) }}
+      {{ range $creditPageIndex := seq $creditPageTotal }}
+        <section data-single-mobile-slide="credits" class="single-mobile-slide" hidden>
+          <div data-single-mobile-group class="optical-center my-auto flex max-h-full w-full flex-none flex-col gap-3">
+            {{/*  <div class="flex-none text-center">
+              <span class="single-mobile-meta-mask">
+                <span data-single-mobile-heading class="single-mobile-meta-inner meta-label select-none">Credits</span>
+              </span>
+            </div>  */}}
+            <div data-single-mobile-scroll>
+              {{ $creditStart := mul (sub $creditPageIndex 1) $creditPageSize }}
+              {{ range $creditOffset := seq 0 6 }}
+                {{ $creditIndex := add $creditStart $creditOffset }}
+                {{ if lt $creditIndex (len $credits) }}
+                  {{ $credit := index $credits $creditIndex }}
+                  <div class="credit-row">
+                    <span data-single-wipe-text class="credit-role select-none">{{ $credit.role }}</span>
+                    <span data-single-wipe-text class="credit-name">{{ partial "shared/brand-text.html" $credit.name }}</span>
+                  </div>
+                {{ end }}
+              {{ end }}
+            </div>
+          </div>
+        </section>
+      {{ end }}
+    {{ end }}
+
+    {{/* ---- listen ---- */}}
+
+    {{ if $hasLinks }}
+      <section data-single-mobile-slide="listen" class="single-mobile-slide" hidden>
+        <div data-single-mobile-group class="optical-center m-auto flex w-full flex-col text-center select-none">
+          {{/*  <span data-single-mobile-heading class="meta-label mb-5 block">Listen</span>  */}}
+          <div data-single-mobile-listen data-single-wipe-prose class="flex flex-wrap items-center justify-center gap-y-1">{{ $streamingLinks }}</div>
+        </div>
+      </section>
+    {{ end }}
+
+    {{/* ---- artist note ---- */}}
+
+    {{ if $hasNotes }}
+      <section data-single-mobile-slide="note" class="single-mobile-slide" hidden>
+        <div data-single-mobile-group class="optical-center single-mobile-note-stage my-auto flex min-h-0 w-full flex-col">
+
+          <div class="flex-none text-center">
+            <span class="single-mobile-meta-mask">
+              <span data-single-mobile-note-label data-single-wipe-text class="single-mobile-meta-inner meta-label">Artist Note</span>
+            </span>
+            <h2 data-single-mobile-note-title data-single-wipe-text class="mt-0 font-primary text-[25px] font-light leading-[1.05] tracking-[-0.03em] [overflow-wrap:anywhere] [text-wrap:balance] cursor-default">{{ .Title }}</h2>
+          </div>
+
+          <div data-single-mobile-note-scroll class="single-mobile-note-scroll mt-[23px] min-h-0">
+            <div data-single-mobile-note-content data-single-wipe-prose class="text-center text-[12px] leading-[1.8] tracking-[-0.01em] text-color-black/80 [&_p]:my-[2em] [&>p:first-child]:mt-0 cursor-default">
+              {{ .Content }}
+            </div>
+          </div>
+
+        </div>
+      </section>
+    {{ end }}
+
+  </div>
+
+  {{ partial "shared/disco-pagination.html" "data-single-mobile-nav data-single-wipe-element" }}
+
+  </div>
+  {{/* ---- footer ---- */}}
+
+  <footer data-layout-controls data-single-mobile-footer data-single-wipe-footer class="flex flex-none items-end justify-between">
+    <a href="{{ (site.GetPage "section" "discography").RelPermalink }}"
+       data-back
+       data-back-fallback="{{ (site.GetPage "section" "discography").RelPermalink }}"
+        data-back-list="discography"
+       data-back-filter="{{ if eq .Params.category "Participations" }}Participations{{ else }}Releases{{ end }}"
+       class="filter-btn text-color-black/35 no-underline hover-short-color">
+      Back
+    </a>
+
+  </footer>
+
+</div>

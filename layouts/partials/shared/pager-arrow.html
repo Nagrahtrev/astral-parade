@@ -1,0 +1,4 @@
+{{- $isNext := eq .direction "next" -}}
+<svg class="pager-arrow {{ if $isNext }}pager-arrow--next{{ else }}pager-arrow--prev{{ end }}{{ if .desktopOnly }} hidden md:block{{ end }}" viewBox="0 0 16 18" fill="none" aria-hidden="true">
+  <path d="M8 1.5C6.3 6.1 4.5 9.4 1.5 13.2C5.1 12.1 6.9 10.8 8 8.9C9.1 10.8 10.9 12.1 14.5 13.2C11.5 9.4 9.7 6.1 8 1.5Z" fill="currentColor"/>
+</svg>

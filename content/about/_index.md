@@ -5,12 +5,115 @@ description: |
   我是 nova+z，aka Zsul Pavon，来自中国的电子音乐制作人。<br><br>偏好 Hard / Industrial / Oldschool 的声音，喜欢尝试各种不同的风格。<br>我从 2022 年开始在网络上发布音乐作品，现为中国同人音乐社团 Thoughost 的成员。<br><br>目前仅凭个人兴趣创作，因此不承接任何付费委托与商单，感谢理解。<br><br>如果您有其他疑问，可以通过邮箱来<a href="mailto:novaxz@aspr-works.top">联系我</a>。
 description_en: |
   I'm nova+z, a.k.a. Zsul Pavon, an electronic music producer from China.<br><br>I lean toward Hard / Industrial / Oldschool sounds and enjoy experimenting with various styles. I've been releasing music online since 2022 and am currently a member of the Chinese doujin circle Thoughost.<br><br>I produce strictly for fun, so I don't accept paid commissions or commercial work. Thanks for understanding.<br><br>If you have any questions, feel free to <a href="mailto:novaxz@aspr-works.top">contact me</a> via email.
+details_en: |
+  ## About My Name
+
+  Hi, I'm nova+z. Not nova-z, not nova*z, and definitely not nova/z — nova+z.
+
+  <br>
+
+  The name nova+z is probably hard to find because many search engines and platforms filter or escape the "+" sign. You will likely only find other people called "novaz", or some phone model.
+
+  Most platforms also forbid the symbol in account IDs, so I have to write it as "novaxz". You can find me under that name; on almost every platform my ID is @novaxz_aspr, except Twitter.
+
+  <br>
+
+  I did not think about it much at the time. Nova Lee was an English name I made up temporarily for writing English emails, and I simply kept it.
+
+  The symbol was added to make the name easier to recognize. As for the final "z" — it means nothing. It just made the name look flat and cute after I added it.
+
+  The line "nova at its zenith." in the introduction above was also added later, so I could pretend I had thought very carefully about the name. Sure.
+
+  <br>
+
+  Occasionally I release music under the name Zsul Pavon when it is "not the kind of thing nova+z would write".
+
+  Zsul Pavon's work is quite far from the sound I pursue now, but who knows — people change. Maybe one day nova+z will be taken over by Zsul Pavon.
+
+  The naming process was simple: spell nova+z backwards.
+
+  ## About Astral Parade
+
+  Astral Parade is a personal circle created for self-releasing my work.
+
+  ## About Music and Creation
+
+  At that time I was going through an unprecedented low point in my life... (the rest is omitted) (no, it cannot be omitted).
+
+  That sounds a little like a "trauma narrative". Looking back, it really was like that. The urge to create is easily triggered by emotion. If reality makes me feel powerless, that is all the more reason to do something on my own.
+
+  <br>
+
+  Creation — or rather, output — is the act that makes me feel most like a subject, whether it is music, writing, or anything else.
+
+  Back then, only eating and shitting reminded me that I was still alive. But a person cannot eat and shit all day; that would be too happy, and my mouth and ass would surely thank me.
+
+  So I started trying to output, while desperately holding back the urge to delete it all.
+
+  <br>
+
+  The initial purpose was almost always pure — like learning guitar in high school just to show off. Only a year or two later did I realize: why did Kotaro Oshio have to treat me like this, and why are my hands so clumsy?
+
+  I remember that the feeling then was nothing but happiness. I stayed glued to the chair and even forgot to eat or go to the bathroom.
+  Now I try my best to get that feeling back. Well, just for fun. As a result, my output is not very efficient. Once creation gives me negative emotions and I notice they are affecting me, I stop.
+
+  <br>
+
+  Therefore, for now I do not want to accept any commissions or commercial work.
+  Making music is just a hobby for me, not a side job, and it has a very low priority in my life. I take care of my body first: eating, exercise, sleep (and the bathroom). My energy is limited, and I cannot handle too many things at once.
+
+  Besides, this is a long-term hobby that someone with my short attention span finally managed to keep. I do not want it to be pressured by anything from the outside. To put it plainly, only I am allowed to pressure it. Nobody else ;)
+
+  ## Usage Guidelines for My Work
+
+  As long as it is non-commercial, you are largely free to use my **self-released** work. I am very happy to see it appear in different places, but please **credit me properly**.
+
+  ### Permitted Uses
+
+  1. Non-commercial video soundtracks and livestream BGM
+  2. Derivative works and secondary creations (remix / sampling / covers, etc.)
+  3. Non-commercial fan-made rhythm game charts (BMS / osu! / community charts, etc. If a non-commercial rhythm game inclusion, the game itself, or the chart requires payment to play, please contact me by email first)
+
+  ### Prohibited Uses
+
+  1. Re-uploading, reposting, impersonating, redistributing, or repackaging my work for resale without permission
+  2. Using my work in any commercial or profit-making project without explicit written authorization
+  3. Using any audio, track, or sound sample from me to train AI music or voice generation models
+  4. Submitting secondary creations containing my work to any Content ID or copyright protection system
+  5. Using my work for illegal activity, obscenity, gore or violence, political/religious propaganda, malicious attacks, hate speech, or similar content
+
+  ## My Gear…
+
+  > I do not know what the point of writing this is, but I saw other people doing it, so here it is :/
+
+  |       |       |
+  | :---: | :---: |
+  | **Headphones** | Sennheiser HD 600 |
+  | **Monitors** | Kali Audio LP-6 |
+  | **Audio Interface** | Black Lion Audio Revolution 2x2 |
+  | **MIDI Controller** | AKAI MPD218 |
+  |  | KORG microKEY |
+  | **Keyboard** | KORG D1 |
+  | **Microphone** | sE Electronics X1 A |
+  | **Recorder** | ZOOM H1essential |
+  | **DJ Controller** | Hercules Inpulse 500 |
+  | **DAW** | Ableton Live 12 Suite |
+
+  ## Final Words
+
+  Thank you for reading this far, and I am glad you found your way here.
+
+  I do not have much else to say. I hope you have a good day. If you cannot be happy, and your skin is not sensitive, go outside and get some sun — it really helps.
+
+  ~~The button in the bottom right takes you back to the top.~~
 ---
+
+## 关于我的名字
 
 你好，我是 nova+z。  
 不是 nova-z，也不是 nova*z，更不是 nova/z，而是 nova+z。
 
-## 关于我的名字
+<br>
 
 nova+z 这个名字可能很难被搜索到，因为很多搜索引擎或网络平台都会自动过滤或转义 "+" 号，您大概只能找到其他叫 "novaz" 的人，或是X为的机型。
 

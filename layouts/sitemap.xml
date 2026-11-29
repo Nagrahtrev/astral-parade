@@ -1,7 +1,7 @@
 {{- printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   {{- /*  排除 term 页  */}}
-  {{- range where site.AllPages "Kind" "ne" "term" }}
+  {{- range where site.Pages "Kind" "ne" "term" }}
   {{- if and .Permalink (not .Sitemap.Disable) }}
   <url>
     <loc>{{ .Permalink }}</loc>{{ if not .Lastmod.IsZero }}

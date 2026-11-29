@@ -1,0 +1,15 @@
+<article data-transition-row class="min-w-0">
+  <a href="{{ .Permalink }}"
+     data-blog-preview-item
+     data-title="{{ .Title }}"
+     data-category="{{ default "Blog" .Params.category }}"
+     data-excerpt="{{ .Summary | plainify | truncate 220 }}"
+     class="group grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-0.5 py-[9px] no-underline md:gap-10 max-md:grid-cols-1 max-md:gap-y-[8px] max-md:py-0">
+    <span data-blog-preview-list-title data-blog-wipe-text class="hover-fast min-w-0 truncate font-primary text-[18px] md:text-[23px] font-normal leading-[1.12] tracking-[-0.01em] group-hover:opacity-60 max-md:line-clamp-2 max-md:whitespace-normal max-md:leading-[1.2] max-md:tracking-[-0.02em] max-md:[overflow-wrap:anywhere]">
+      {{ .Title }}
+    </span>
+    <span class="flex items-baseline gap-3 whitespace-nowrap text-right max-md:flex-wrap max-md:justify-end max-md:gap-y-1 max-md:text-right">
+      <span data-blog-wipe-text class="meta-label">{{ .Date.Format "2006.01.02" }}</span>
+    </span>
+  </a>
+</article>

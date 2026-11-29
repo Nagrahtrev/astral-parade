@@ -1,6 +1,56 @@
 <meta charset="utf-8" />
 
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+<script>
+  if (!window.CSS || typeof window.CSS.supports !== 'function'
+      || !window.CSS.supports('grid-template-rows', 'subgrid')
+      || typeof window.matchMedia !== 'function' || !window.matchMedia('(width >= 0px)').matches) {
+    document.documentElement.setAttribute('data-legacy-reading', '');
+  }
+</script>
+
+<script>
+  window.siteLanguage = {
+    get() {
+      return document.cookie.split(';').some(value => value.trim() === 'site_lang=zh') ? 'zh' : 'en';
+    },
+    set(lang) {
+      const secure = location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = `site_lang=${lang === 'zh' ? 'zh' : 'en'}; Path=/; SameSite=Lax; Max-Age=31536000${secure}`;
+    },
+    about() {
+      return history.state?.aboutLanguage === 'zh' ? 'zh' : 'en';
+    },
+    sync(lang = this.about()) {
+      document.querySelectorAll('[data-lang-switch]').forEach(control => {
+        const current = control.dataset.privacyLang || lang;
+        control.setAttribute('aria-label', current === 'en' ? 'Switch to Chinese' : '切换至英文');
+        control.querySelectorAll('[data-lang-code]').forEach(label => {
+          const active = label.dataset.langCode === current;
+          label.classList.toggle('is-active', active);
+          if (active) label.setAttribute('aria-current', 'true');
+          else label.removeAttribute('aria-current');
+        });
+      });
+    }
+  };
+  if (typeof AbortController === 'function') window.__pageAbort = window.__pageAbort || new AbortController();
+  window.__domReady = document.readyState !== 'loading';
+
+  document.addEventListener('DOMContentLoaded', function () {
+    window.__domReady = true;
+    window.siteLanguage.sync();
+  }, { once: true });
+
+  window.pageReady = function (fn) {
+    if (window.__domReady) {
+      fn();
+    } else {
+      document.addEventListener('DOMContentLoaded', fn, { once: true });
+    }
+  };
+</script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover" />
 
 <title>
   {{ if .IsHome }}
@@ -16,11 +66,11 @@
 
 <link rel="canonical" href="{{ .Permalink }}" />
 
-{{/*  ---- Feed & Sitemap Discovery ----  */}}
+{{/* ---- Feed & Sitemap Discovery ---- */}}
 <link rel="alternate" type="application/rss+xml" title="{{ site.Title }}" href="{{ "index.xml" | absURL }}" />
 <link rel="sitemap" type="application/xml" title="Sitemap" href="{{ "sitemap.xml" | absURL }}" />
 
-{{/*  ---- Favicon ----  */}}
+{{/* ---- Favicon ---- */}}
 <link rel="icon" type="image/png" href="/images/favicon/favicon-96x96.png" sizes="96x96" />
 <link rel="icon" type="image/svg+xml" href="/images/favicon/favicon.svg" />
 <link rel="shortcut icon" href="/images/favicon/favicon.ico" />
@@ -28,7 +78,7 @@
 <meta name="apple-mobile-web-app-title" content="nova+z" />
 <link rel="manifest" href="/images/favicon/site.webmanifest" />
 
-{{/*  ---- Open Graph ----  */}}
+{{/* ---- Open Graph ---- */}}
 <meta property="og:title" content="{{ if .IsHome }}{{ site.Title }}{{ else if eq .Kind "404" }}404 NOT FOUND - {{ site.Title }}{{ else }}{{ .Title }} - {{ site.Title }}{{ end }}" />
 <meta property="og:description" content="{{ with .Description }}{{ . }}{{ else }}{{ site.Params.description }}{{ end }}" />
 <meta property="og:url" content="{{ .Permalink }}" />
@@ -43,34 +93,79 @@
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 
-{{/*  ---- Twitter Card ----  */}}
+{{/* ---- Twitter Card ---- */}}
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="{{ if .IsHome }}{{ site.Title }}{{ else if eq .Kind "404" }}404 NOT FOUND - {{ site.Title }}{{ else }}{{ .Title }} - {{ site.Title }}{{ end }}" />
 <meta name="twitter:description" content="{{ with .Description }}{{ . }}{{ else }}{{ site.Params.description }}{{ end }}" />
 <meta name="twitter:image" content="{{ "images/logo-og.png" | absURL }}" />
 
-{{/*  ---- Preload ----  */}}
-<link rel="preload" href="{{ "/fonts/Iosevka-Extended.woff2" | relURL }}" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="{{ "/fonts/Play-regular.woff2" | relURL }}" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="{{ "/fonts/Source-Sans-3-700.woff2" | relURL }}" as="font" type="font/woff2" crossorigin>
+{{/* ---- Texture ---- */}}
+<script data-texture-src="{{ "/images/visuals/paper-1.png" | relURL }}">
+  (function () {
+    var key = 'paperTextureV1';
+    var script = document.currentScript;
+    var src = script && script.getAttribute('data-texture-src');
+    if (!src) return;
 
-{{/*  ---- JSON-LD Structured Data ----  */}}
+    var root = document.documentElement;
+
+    try {
+      var cached = sessionStorage.getItem(key);
+      if (cached && cached.indexOf('data:image/') === 0) {
+        root.style.setProperty('--paper-texture', 'url("' + cached + '")');
+        return;
+      }
+    } catch (e) {}
+
+    var preload = document.createElement('link');
+    preload.rel = 'preload';
+    preload.as = 'image';
+    preload.type = 'image/png';
+    preload.href = src;
+    preload.setAttribute('fetchpriority', 'high');
+    document.head.appendChild(preload);
+
+    window.addEventListener('load', function () {
+      fetch(src)
+        .then(function (response) {
+          if (!response.ok) throw new Error('texture');
+          return response.blob();
+        })
+        .then(function (blob) {
+          var reader = new FileReader();
+          reader.onload = function () {
+            if (typeof reader.result !== 'string') return;
+            try { sessionStorage.setItem(key, reader.result); } catch (e) {}
+            root.style.setProperty('--paper-texture', 'url("' + reader.result + '")');
+          };
+          reader.readAsDataURL(blob);
+        })
+        .catch(function () {});
+    }, { once: true });
+  })();
+</script>
+
+{{/* ---- Preload ---- */}}
+<link rel="preload" href="{{ "/fonts/fraunces-latin-full-normal.woff2" | relURL }}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{ "/fonts/fraunces-latin-full-italic.woff2" | relURL }}" as="font" type="font/woff2" crossorigin>
+
+{{/* ---- JSON-LD Structured Data ---- */}}
 {{ partial "essentials/jsonld.html" . }}
 
-{{/*  ---- Google Search Console ----  */}}
+{{/* ---- Google Search Console ---- */}}
 <meta name="google-site-verification" content="QXJW1ecDe2rERmUecWgw4e4gTK-vCZ2AxzCaKz7f1X0" />
 
-{{/*  ---- Baidu 站长平台 ----  */}}
+{{/* ---- Baidu 站长平台 ---- */}}
 <meta name="baidu-site-verification" content="codeva-oXN1WYCy0x" />
 
-{{/*  ---- Robots ----  */}}
+{{/* ---- Robots ---- */}}
 {{ if or (eq .RelPermalink "/404.html") }}
 <meta name="robots" content="noindex, nofollow" />
 {{ else if and (eq .Kind "term") (or (eq .Type "tag") (eq .Type "year") (eq .Type "category")) }}
 <meta name="robots" content="noindex, follow" />
 {{ end }}
 
-{{/*  ---- Baidu 自动推送 ----  */}}
+{{/* ---- Baidu 自动推送 ---- */}}
 {{ if hugo.IsProduction }}
 <script>
 (function(){var bp=document.createElement('script');var curProtocol=window.location.protocol.split(':')[0];

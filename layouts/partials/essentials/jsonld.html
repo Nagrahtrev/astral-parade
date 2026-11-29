@@ -1,6 +1,6 @@
-{{/*  ========== JSON-LD Structured Data ==========  */}}
 
-{{/*  "byArtist" Helper  */}}
+
+
 {{- define "byArtist" -}}
   {{- $name := . -}}
   {{- if reflect.IsSlice $name -}}
@@ -33,7 +33,7 @@
 {{- end -}}
 
 
-{{/*  ---- WebSite ----  */}}
+{{/* ---- WebSite ---- */}}
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -72,7 +72,7 @@
 </script>
 
 
-{{/*  ---- Person (About Page) ----  */}}
+{{/* ---- Person (About Page) ---- */}}
 {{- if eq .Type "about" -}}
 <script type="application/ld+json">
 {
@@ -99,7 +99,7 @@
 {{- end -}}
 
 
-{{/*  ---- BlogPosting (Blog Single) ----  */}}
+{{/* ---- BlogPosting (Blog Single) ---- */}}
 {{- if and (eq .Type "blog") .IsPage -}}
 <script type="application/ld+json">
 {
@@ -139,7 +139,7 @@
 {{- end -}}
 
 
-{{/*  ---- MusicAlbum (Disco Release) ----  */}}
+{{/* ---- MusicAlbum (Disco Release) ---- */}}
 {{- if and (eq .Type "discography") (eq .Params.category "Releases") -}}
 {{- $tracks := .Params.tracklist -}}
 {{- $trackCount := len $tracks -}}
@@ -175,7 +175,7 @@
 {{- end -}}
 
 
-{{/*  ---- MusicRecording (Disco Participation) ----  */}}
+{{/* ---- MusicRecording (Disco Participation) ---- */}}
 {{- if and (eq .Type "discography") (eq .Params.category "Participations") -}}
 {{- $artist := default "nova+z" .Params.artist -}}
 <script type="application/ld+json">

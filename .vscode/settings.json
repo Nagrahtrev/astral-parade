@@ -1,13 +1,8 @@
 {
   "editor.tabSize": 2,
-
   "files.associations": {
     "*.css": "tailwindcss"
   },
-
   "tailwindCSS.lint.suggestCanonicalClasses": "ignore",
-
-  "[html]": {
-    "editor.formatOnSave": false
-  },
+  "editor.formatOnSave": false,
 }

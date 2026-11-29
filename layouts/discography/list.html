@@ -1,164 +1,119 @@
 {{ define "main" }}
 
-{{/*  防止 FOUC  */}}
+
 <script>
   (function() {
+    if (document.documentElement.hasAttribute('data-legacy-reading')) return;
     try {
-      var p = new URLSearchParams(window.location.search);
-      var f = p.get('filter');
-      var s = null;
-      try { s = sessionStorage.getItem('discoFilter'); } catch(e) {}
-      if ((f || s || 'Releases') === 'Participations') {
+      var s = sessionStorage.getItem('discoFilter');
+      if (s === 'Participations') {
         document.documentElement.classList.add('show-participations');
       }
     } catch(e) {}
   })();
 </script>
 
-<section class="min-h-screen flex flex-col relative z-10 bg-color-white">
+{{/* ============================================================
+     discography list
+     ============================================================ */}}
 
-  <div class="w-full flex-1 relative z-10 pt-0 lg:pt-28 pb-0 md:pb-32">
+<section data-layout="centered" data-disco-list-frame data-page-wipe class="page-frame page-frame--wide relative flex min-h-0 flex-col">
 
-    <div class="w-full max-w-400 mx-auto px-6 md:px-12 lg:px-16 flex flex-col lg:flex-row gap-18 lg:gap-24 items-start">
-
-      {{/*  ------------ 左 ------------  */}}
-      <div class="lg:w-[35%] w-full flex flex-col z-20">
-
-        <div class="w-full mb-12 md:mb-16">
-
-          <div class="hidden lg:flex w-full">
-
-            <div class="flex flex-col justify-between items-center border-r-[0.5px] border-color-black/20 pr-5 xl:pr-6 py-1">
-
-              <span class="font-mono lg:text-[9px] xl:text-[11px] tracking-[0.03em] text-color-black/30 uppercase mb-10 select-none">
-                .
-              </span>
-
-              <h1 class="font-bgsans text-[42px] xl:text-[48px] leading-[0.8] uppercase text-color-black font-bold select-none"
-                  style="writing-mode: vertical-rl; transform: rotate(180deg);">
-                {{ .Title }}
-              </h1>
-
-            </div>
-
-            <div class="flex-1 flex flex-col justify-end pl-6 pb-1">
-
-              {{/*  黑胶  */}}
-              <div class="vinyl-record w-full aspect-square rounded-full border border-color-black/10 relative overflow-hidden mb-5 xl:mb-12">
-
-                <div class="absolute inset-0 bg-color-black rounded-full"
-                    style="background-image: repeating-radial-gradient(circle at center, transparent 0, transparent 1px, rgba(255, 255, 255, 0.03) 2px, transparent 3px);">
-                </div>
-
-                <div class="absolute inset-[35%] rounded-full bg-color-white/80 flex items-center justify-center border-[0.5px] border-color-gray">
-                  <div class="w-[8px] h-[8px] bg-color-black/10 rounded-full"></div>
-                </div>
-
-              </div>
-
-              <div class="w-1.5 h-1.5 bg-color-black mb-5"></div>
-
-              <p class="font-primary text-[13px] text-color-black/50 leading-relaxed max-w-[85%] select-none">
-                {{ replace .Description "appearances. More" "appearances. <br class=\"hidden 2xl:inline\" />More" | safeHTML }}
-              </p>
-
-            </div>
-          </div>
-        </div>
-
-        {{/*  Filter  */}}
-        <div class="flex flex-col border-y-[0.5px] border-color-black/20">
-
-          <button class="filter-btn active" data-filter="Releases">
-            <span class="index">01 // Independent solo works</span>
-            <span class="title">RELEASES</span>
-          </button>
-
-          <button class="filter-btn" data-filter="Participations">
-            <span class="index">02 // Tracks on external releases</span>
-            <span class="title">PARTICIPATIONS</span>
-          </button>
-
-        </div>
-
-      </div>
-
-      {{/*  ------------ 右 ------------  */}}
-      <div class="lg:w-[65%] w-full flex flex-col pt-0 -mt-5 md:mt-0">
-
-        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-x-6 md:gap-x-12 gap-y-12 md:gap-y-24" id="discography-grid">
-
-          {{ range where .Site.RegularPages "Section" "discography" }}
-            <div class="disco-item" data-category="{{ .Params.category }}">
-              <a href="{{ .RelPermalink }}" class="block group relative w-full">
-
-                {{/*  元数据  */}}
-                <div class="flex justify-between items-end border-b-[0.5px] border-color-black/25 group-hover:border-color-black/50 transition-colors duration-500 ease-out pb-1 md:pb-2 mb-3 md:mb-4">
-
-                  <span class="font-mono text-[8px] md:text-[10px] tracking-[0.08em] text-color-black/50 group-hover:text-color-black/80 transition-colors duration-500 ease-out">
-                    <span class="hidden md:inline">{{ .Date.Format "2006.01.02" }}</span>
-                    <span class="inline md:hidden">{{ .Date.Format "06/01/02" }}</span>
-                  </span>
-
-                  <span class="font-mono text-[8px] md:text-[10px] tracking-wide md:tracking-[0.2em] uppercase text-color-black/25 group-hover:text-color-black/80 transition-colors duration-500 ease-out">
-                    {{ if .Params.catalog }}{{ .Params.catalog }}{{ else }}XXXX-XXX{{ end }}
-                  </span>
-
-                </div>
-
-                {{/*  封面  */}}
-                <div class="relative w-full aspect-square bg-color-black/4 overflow-hidden">
-                  <img src="{{ .Params.image }}" alt="{{ .Title }}"
-                       class="w-full h-full object-cover md:filter md:grayscale md:contrast-125 md:brightness-90 md:group-hover:grayscale-0 md:group-hover:contrast-100 md:group-hover:brightness-100 md:transition-all md:duration-500 md:ease-out"
-                       decoding="async" loading="lazy">
-
-                  <div class="absolute inset-0 md:border-[1.5px] border border-color-black/70 pointer-events-none z-10"></div>
-
-                </div>
-
-                {{/*  标题、指示器  */}}
-                <div class="mt-4 md:mt-5 flex flex-col items-start w-full pr-2">
-                  <div class="flex items-start relative w-full">
-
-                    <span class="absolute left-[-12px] top-[8px] w-[3px] h-[3px] bg-color-red opacity-0 group-hover:opacity-100 transform -translate-x-2 group-hover:translate-x-0 transition-all duration-500 ease-out"></span>
-
-                    <h3 class="font-secondary text-[18px] md:text-[21px] xl:text-[19px] 2xl:text-[22px] font-bold -tracking-[0.02em] leading-[1.1] text-left text-color-black">
-                      {{ .Title }}
-                    </h3>
-
-                  </div>
-
-                  {{ if eq .Params.category "Participations" }}
-
-                    {{ if .Params.from_album }}
-                      <p class="font-primary text-[10px] sm:text-[13px] text-color-black/40 tracking-wide text-left mt-2 md:mt-3 line-clamp-2 leading-relaxed">
-                        From「{{ .Params.from_album }}」
-                      </p>
-                    {{ end }}
-
-                  {{ end }}
-                </div>
-
-              </a>
-            </div>
-          {{ end }}
-        </div>
-
-        {{/*  分页器  */}}
-        <div class="flex w-full justify-center lg:justify-start mt-28 md:mt-40 mb-16 px-2">
-          <div id="pagination-ctrls" class="flex items-center space-x-2"></div>
-        </div>
-
-      </div>
-
-    </div>
+  {{ partial "shared/roman-svg-defs.html" . }}
+  <div id="roman-templates" hidden>
+    {{ range seq 20 }}
+      <template data-roman="{{ . }}">{{ partial "shared/roman-svg.html" . }}</template>
+    {{ end }}
   </div>
+
+  <div data-layout-main data-disco-list-main data-page-wipe-content class="relative flex min-h-0 flex-col">
+  <div data-disco-list-viewport class="flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden">
+    <div class="optical-center disco-grid w-full" id="discography-grid">
+      {{ range where site.RegularPages "Section" "discography" }}
+        <div data-transition-row class="disco-item" data-category="{{ .Params.category }}">
+          <a href="{{ .RelPermalink }}" data-page-wipe-link class="hover-fast no-underline hover:text-color-red{{ if ne .Params.category "Participations" }} disco-release-link{{ end }}">
+
+
+            {{ if eq .Params.category "Participations" }}
+              <div class="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-row md:items-baseline md:justify-between md:gap-6">
+                <h3 data-page-wipe-text class="m-0 font-primary text-[21px] md:text-[31px] font-normal leading-[1.15] tracking-[-0.02em]">
+                  <span class="participation-title-mask">
+                    <span data-disco-title data-disco-single-line>{{ .Title }}</span>
+                  </span>
+                </h3>
+
+                {{ with .Params.from_album }}
+                  <span class="participation-from-mask">
+                    <span data-disco-from data-disco-single-line data-page-wipe-text class="meta-label block md:text-right"><span class="max-md:hidden">From </span>{{ . }}</span>
+                  </span>
+                {{ end }}
+              </div>
+            {{ else }}
+              <span class="disco-release-title inline-block max-w-full">
+                <h3 data-page-wipe-text class="m-0 font-primary text-[25px] md:text-[38px] font-normal leading-[1.05] tracking-[-0.02em] [overflow-wrap:anywhere]">
+                  <span data-disco-title>{{ .Title }}</span>
+                </h3>
+              </span>
+            {{ end }}
+
+          </a>
+        </div>
+      {{ end }}
+    </div>
+
+  </div>
+
+  {{ partial "shared/disco-pagination.html" "data-disco-list-nav data-page-wipe-element" }}
+
+  </div>
+
+{{/* ---- filter ---- */}}
+  <footer data-layout-controls data-disco-list-footer data-transition-fade data-page-wipe-footer class="flex flex-none flex-col items-start gap-3 md:flex-row md:items-end md:justify-between">
+
+    <div class="footer-left">
+      <button data-page-wipe-control class="filter-btn text-color-black/35 hover-short-color"
+              data-filter="Releases"
+              type="button"
+              aria-pressed="true">
+        Releases
+      </button>
+
+      <button data-page-wipe-control class="filter-btn text-color-black/35 hover-short-color"
+              data-filter="Participations"
+              type="button"
+              aria-label="Appearances"
+              aria-pressed="false">
+        <span class="hidden md:inline" aria-hidden="true">Appearances</span>
+        <span class="md:hidden" aria-hidden="true">Appear.</span>
+      </button>
+    </div>
+
+    <div id="pagination-ctrls" class="hidden flex-none justify-end md:flex"></div>
+
+  </footer>
+
+<script>
+  (function () {
+    if (document.documentElement.hasAttribute('data-legacy-reading')) return;
+    try {
+      var filter = sessionStorage.getItem('discoFilter');
+      if (filter !== 'Participations') filter = 'Releases';
+
+      document.querySelectorAll('[data-filter]').forEach(function (button) {
+        var active = button.getAttribute('data-filter') === filter;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    } catch (e) {}
+  })();
+</script>
+
 </section>
 
-{{ $js := resources.Get "js/disco-controller.js" }}
+{{ $js := resources.Get "js/disco-controller.js" | js.Build (dict "minify" hugo.IsProduction) }}
 {{ if hugo.IsProduction }}
-  {{ $js = $js | minify | fingerprint }}
+  {{ $js = $js | fingerprint }}
 {{ end }}
-<script src="{{ $js.RelPermalink }}" {{ if hugo.IsProduction }}integrity="{{ $js.Data.Integrity }}"{{ end }} defer></script>
+<script src="{{ $js.RelPermalink }}" {{ if hugo.IsProduction }}integrity="{{ $js.Data.Integrity }}" {{ end }}defer></script>
 
 {{ end }}

@@ -4,67 +4,91 @@ languageCode = "zh-CN"
 timeZone = "Asia/Shanghai"
 enableRobotsTXT = true
 
+[permalinks.page]
+blog = "/blog/:slug/"
+
+[[cascade]]
+url = "/discography/releases/:slug/"
+[cascade.target]
+kind = "page"
+path = "/discography/rel/**"
+
+[[cascade]]
+url = "/discography/appearances/:slug/"
+[cascade.target]
+kind = "page"
+path = "/discography/part/**"
+
 [params]
-  description = "nova+z's sounds & logs — The official website of Astral Parade, an independent project by nova+z featuring original music and blog posts."
-  email = "novaxz@aspr-works.top"
-  social = [
-    "https://x.com/novaxz_nobasu",
-    "https://soundcloud.com/novaxz_aspr",
-    "https://novaxz.bandcamp.com/",
-    "https://www.youtube.com/@novaxz_aspr",
-    "https://space.bilibili.com/31785876",
-    "https://music.163.com/#/artist?id=52170515",
-  ]
-
-  [params.twikoo]
-    enable = true
-    envId = "https://comment.aspr-works.top"
-    region = ""
-
-  rssFullContent = false
+description = "nova+z's sounds & logs — The official website of Astral Parade, an independent project by nova+z featuring original music and blog posts."
+email = "novaxz@aspr-works.top"
+social = [
+  "https://x.com/novaxz_nobasu",
+  "https://soundcloud.com/novaxz_aspr",
+  "https://novaxz.bandcamp.com/",
+  "https://www.youtube.com/@novaxz_aspr",
+  "https://space.bilibili.com/31785876",
+  "https://music.163.com/#/artist?id=52170515",
+]
 
 [services]
-  [services.rss]
-    limit = 20
+[services.rss]
+limit = 20
 
 [outputs]
-  home = ["HTML", "RSS"]
-  section = ["HTML", "RSS"]
+home = ["HTML", "RSS"]
+section = ["HTML", "RSS"]
 
 [build]
-  [build.buildStats]
-    enable = true
+[[build.cachebusters]]
+source = 'layouts/.*\.html'
+target = 'css'
+
+[[build.cachebusters]]
+source = 'content/.*'
+target = 'css'
+
+[[build.cachebusters]]
+source = 'assets/js/.*\.js'
+target = 'css'
+
+[[build.cachebusters]]
+source = '(postcss\.config|scripts/postcss-color-mix-fallback)\.js'
+target = 'css'
 
 [menu]
-  [[menu.main]]
-    name = "Home"
-    url = "/"
-    weight = 10
+[[menu.main]]
+name = "home"
+url = "/"
+weight = 10
 
-  [[menu.main]]
-    name = "Discography"
-    url = "/discography/"
-    weight = 20
+[[menu.main]]
+name = "discography"
+url = "/discography/"
+weight = 20
 
-  [[menu.main]]
-    name = "Blog"
-    url = "/blog/"
-    weight = 30
+[[menu.main]]
+name = "blog"
+url = "/blog/"
+weight = 30
 
-  [[menu.main]]
-    name = "About"
-    url = "/about/"
-    weight = 40
+[[menu.main]]
+name = "about"
+url = "/about/"
+weight = 40
 
 [taxonomies]
-  category = "category"
-  year = "year"
-  tag = "tag"
+category = "category"
+year = "year"
+tag = "tag"
 
 [markup]
-  [markup.goldmark]
-    [markup.goldmark.renderer]
-      unsafe = true
-  [markup.highlight]
-    style = "github"
-    tabWidth = 4
+[markup.goldmark]
+[markup.goldmark.extensions]
+[markup.goldmark.extensions.typographer]
+disable = true
+[markup.goldmark.renderer]
+unsafe = true
+[markup.highlight]
+noClasses = false
+tabWidth = 4

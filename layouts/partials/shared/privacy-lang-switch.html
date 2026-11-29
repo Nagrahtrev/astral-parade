@@ -1,0 +1,7 @@
+{{ $lang := default "en" .Params.locale }}
+
+<button type="button" data-lang-switch data-privacy-lang="{{ $lang }}" data-transition-fade aria-label="{{ if eq $lang "zh" }}切换至英文{{ else }}Switch to Chinese{{ end }}" class="flex cursor-pointer border-0 bg-transparent p-0 items-center gap-[0.4rem] text-[10px] uppercase tracking-[0.16em] select-none">
+  <span class="about-lang-btn{{ if eq $lang "en" }} is-active{{ end }}" data-lang-code="en">EN</span>
+  <span aria-hidden="true">/</span>
+  <span class="about-lang-btn{{ if eq $lang "zh" }} is-active{{ end }}" data-lang-code="zh">ZH</span>
+</button>

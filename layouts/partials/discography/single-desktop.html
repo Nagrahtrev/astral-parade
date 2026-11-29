@@ -1,0 +1,171 @@
+{{ $isRelease := eq .Params.category "Releases" }}
+{{ $links := .Params.links }}
+{{ $credits := .Params.credits }}
+{{ $tracks := .Params.tracklist }}
+{{ $hasTracks := false }}{{ if and $isRelease $tracks }}{{ $hasTracks = true }}{{ end }}
+{{ $hasNotes := false }}{{ if .Content }}{{ $hasNotes = true }}{{ end }}
+{{ $hasCredits := false }}{{ if $credits }}{{ $hasCredits = true }}{{ end }}
+{{ $creditPageSize := 15 }}{{ if and (not $isRelease) $hasCredits }}{{ $creditPageSize = len $credits }}{{ end }}
+{{ $streamingLinks := partial "shared/streaming-links.html" ($links | default dict) }}
+{{ $hasLinks := ne (strings.TrimSpace (printf "%s" $streamingLinks)) "" }}
+{{ $pageCount := 1 }}
+{{ if $hasTracks }}{{ $pageCount = add $pageCount (int (math.Ceil (div (float (len $tracks)) 15))) }}{{ end }}
+{{ if $hasCredits }}{{ $pageCount = add $pageCount (int (math.Ceil (div (float (len $credits)) $creditPageSize))) }}{{ end }}
+{{ if $hasLinks }}{{ $pageCount = add $pageCount 1 }}{{ end }}
+
+<div data-single-desktop>
+
+  <div data-layout-main data-single-desktop-content class="flex min-h-0 flex-1 flex-col">
+
+    <div data-single-desktop-viewport class="optical-center disco-view is-active relative min-h-0 flex-1 flex-col" data-disco-view="details">
+
+      <section data-single-desktop-slide="release" data-transition-motion="fade" class="single-desktop-slide" tabindex="0" aria-label="{{ if $isRelease }}Release{{ else }}Appearance{{ end }}">
+      <div class="m-auto flex w-full flex-none flex-col items-center py-4">
+
+      <div data-single-identity class="flex w-full flex-col items-center text-center">
+
+        <div data-transition-row class="block relative aspect-square w-[100px] overflow-hidden select-none">
+          <img data-single-wipe-media src="{{ .Params.image }}"
+               alt="{{ .Title }}"
+               decoding="async"
+               class="h-full w-full object-cover brightness-[0.90] opacity-60">
+        </div>
+
+        <h1 data-transition-row data-single-wipe-text class="m-0 mt-[25px] max-w-[900px] font-primary text-[35px] font-light leading-[1.05] tracking-[-0.03em] [overflow-wrap:anywhere] [text-wrap:balance] cursor-default">
+          {{ .Title }}
+        </h1>
+
+        {{ if $isRelease }}
+          <div data-transition-row class="meta-label select-text! cursor-default! mt-[22px] flex flex-wrap justify-center gap-x-4 gap-y-1.5">
+            {{ with .Params.catalog }}<span data-single-wipe-text>{{ . }}</span>{{ end }}
+            <span data-single-wipe-text>{{ .Date.Format "2006.01.02" }}</span>
+          </div>
+        {{ else }}
+          {{ if or .Params.from_album .Params.track_number }}
+            <div data-transition-row class="meta-label select-text! cursor-default! mt-[22px] flex flex-wrap justify-center gap-x-4 gap-y-1.5">
+              {{ with .Params.from_album }}<span data-single-wipe-text class="normal-case!">｢{{ . }}｣</span>{{ end }}
+              {{ with .Params.label }}<span data-single-wipe-text class="normal-case!">{{ . }}</span>{{ end }}
+              <span data-single-wipe-text>{{ .Date.Format "2006.01.02" }}</span>
+            </div>
+          {{ end }}
+          {{/*  <div data-transition-row class="meta-label mt-[16px] flex flex-wrap justify-center gap-x-4 gap-y-1.5">
+            {{ with .Params.label }}<span>{{ . }}</span>{{ end }}
+            <span>{{ .Date.Format "2006.01.02" }}</span>
+          </div>  */}}
+        {{ end }}
+
+      </div>
+
+      </div>
+      </section>
+
+      {{ if $hasTracks }}
+        {{ range $pageIndex := seq (int (math.Ceil (div (float (len $tracks)) 15))) }}
+          {{ $start := mul (sub $pageIndex 1) 15 }}
+          <section data-single-desktop-slide="tracks" data-transition-motion="fade" class="single-desktop-slide" tabindex="0" aria-label="Tracklist {{ $pageIndex }}" hidden>
+            <div data-single-desktop-entries class="m-auto w-max min-w-[min(22rem,100%)] max-w-[min(40rem,100%)] flex-none py-4">
+              {{/*  <span data-transition-row class="meta-label mb-5 block">Tracklist</span>  */}}
+              {{ range $index, $track := first 15 (after $start $tracks) }}
+                {{ $trackTitle := $track }}{{ $audioUrl := "" }}
+                {{ if reflect.IsMap $track }}{{ $trackTitle = $track.title }}{{ $audioUrl = $track.audio }}{{ end }}
+                <div data-transition-row class="track-row{{ if $audioUrl }} track-play-btn{{ end }}" data-audio="{{ $audioUrl }}" data-title="{{ $trackTitle }}">
+                  <span data-single-wipe-element class="track-number" aria-label="Track {{ add (add $start $index) 1 }}">{{ partial "shared/roman-svg.html" (add (add $start $index) 1) }}</span>
+                  <span data-single-wipe-text class="track-title">{{ $trackTitle }}</span>
+                </div>
+              {{ end }}
+            </div>
+          </section>
+        {{ end }}
+      {{ end }}
+
+      {{ if $hasCredits }}
+        {{ range $pageIndex := seq (int (math.Ceil (div (float (len $credits)) $creditPageSize))) }}
+          {{ $start := mul (sub $pageIndex 1) $creditPageSize }}
+          <section data-single-desktop-slide="credits" data-transition-motion="fade" class="single-desktop-slide" tabindex="0" aria-label="Credits {{ $pageIndex }}" hidden>
+            <div data-single-desktop-entries class="m-auto w-max min-w-[min(22rem,100%)] max-w-[min(40rem,100%)] flex-none py-4">
+              {{/*  <span data-transition-row class="meta-label mb-5 block">Credits</span>  */}}
+              {{ if not $isRelease }}
+              {{/*  <span data-transition-row class="meta-label mb-[0.45rem] inline-block select-none">Credits</span>  */}}
+              {{ end }}
+              {{ range first $creditPageSize (after $start $credits) }}
+                <div data-transition-row class="credit-row">
+                  <span data-single-wipe-text class="credit-role select-none">{{ .role }}</span>
+                  <span data-single-wipe-text class="credit-name">{{ partial "shared/brand-text.html" .name }}</span>
+                </div>
+              {{ end }}
+            </div>
+          </section>
+        {{ end }}
+      {{ end }}
+
+      {{ if $hasLinks }}
+        <section data-single-desktop-slide="listen" data-transition-motion="fade" class="single-desktop-slide" tabindex="0" aria-label="Listen" hidden>
+          <div class="m-auto w-full max-w-[40ch] flex-none py-4 text-center select-none">
+            <span data-transition-row data-single-wipe-text class="meta-label mb-5 block">Listen</span>
+            <div data-single-desktop-listen data-single-wipe-prose>{{ $streamingLinks }}</div>
+          </div>
+        </section>
+      {{ end }}
+
+    </div>
+
+    {{/* ---- artist note ---- */}}
+
+    {{ if $hasNotes }}
+      <div data-single-note data-reader-scroll class="optical-center disco-view min-h-0 flex-1 flex-col overflow-y-auto" data-disco-view="notes">
+        <div class="mx-auto my-auto w-full max-w-[58ch] py-[27px]">
+
+          <div class="text-center">
+            <span data-transition-row data-single-wipe-text class="meta-label inline-block">Artist Note</span>
+            <h2 data-transition-row data-single-wipe-text class="max-w-[900px] mt-2 font-primary text-[35px] font-light leading-[1.05] tracking-[-0.03em] [overflow-wrap:anywhere] [text-wrap:balance] cursor-default">{{ .Title }}</h2>
+          </div>
+
+          <div data-disco-note-content data-single-wipe-prose class="mt-[23px] text-center text-[14px] leading-[1.8] tracking-[-0.01em] text-color-black/80 [&_p]:my-[2em] cursor-default">
+            {{ .Content }}
+          </div>
+
+        </div>
+      </div>
+    {{ end }}
+
+  </div>
+
+  {{/* ---- footer ---- */}}
+
+  <footer data-layout-controls data-transition-fade data-single-wipe-footer class="grid flex-none grid-cols-12 items-end gap-4">
+
+    <div class="footer-left col-span-6">
+      <a href="{{ (site.GetPage "section" "discography").RelPermalink }}"
+         data-back
+         data-back-fallback="{{ (site.GetPage "section" "discography").RelPermalink }}"
+         data-back-list="discography"
+         data-back-filter="{{ if eq .Params.category "Participations" }}Participations{{ else }}Releases{{ end }}"
+         class="filter-btn text-color-black/35 no-underline hover-short-color">
+        Back
+      </a>
+
+      {{ if $hasNotes }}
+        <button type="button"
+                data-disco-view-toggle
+                aria-pressed="false"
+                aria-label="Artist Note"
+                class="filter-btn text-color-red select-none">
+          <span class="disco-view-swap" aria-hidden="true">
+            <span class="disco-view-option disco-view-option--artist">Artist Note</span>
+            <span class="disco-view-option disco-view-option--details">{{ if $isRelease }}Release Info{{ else }}Track Info{{ end }}</span>
+          </span>
+        </button>
+      {{ end }}
+    </div>
+
+    <nav data-single-desktop-nav class="flex flex-none justify-end justify-self-end self-end row-start-1 col-span-6 col-start-7" aria-label="Pagination"{{ if le $pageCount 1 }} hidden{{ end }}>
+      {{ range seq $pageCount }}
+        <button type="button" class="page-btn{{ if eq . 1 }} active{{ end }}" data-single-desktop-page="{{ sub . 1 }}" aria-label="Page {{ . }}"{{ if eq . 1 }} aria-current="page"{{ end }}>{{ partial "shared/roman-svg.html" . }}</button>
+      {{ end }}
+      <button type="button" class="nav-btn nav-prev" aria-label="Previous page" disabled>{{ partial "shared/pager-arrow.html" (dict "direction" "prev") }}</button>
+      <button type="button" class="nav-btn nav-next" aria-label="Next page">{{ partial "shared/pager-arrow.html" (dict "direction" "next") }}</button>
+    </nav>
+
+  </footer>
+
+</div>

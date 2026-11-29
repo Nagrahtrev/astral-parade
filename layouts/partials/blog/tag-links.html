@@ -1,0 +1,4 @@
+{{ range . }}
+  <a href="{{ printf "tag/%s/" (. | urlize) | relURL }}"
+     class="meta-label text-color-black/60 no-underline transition-colors hover:text-color-black">#{{ . }}</a>
+{{ end }}

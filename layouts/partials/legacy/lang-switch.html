@@ -1,0 +1,12 @@
+{{ $mode := default "about" .mode }}
+{{ $lang := default "en" .lang }}
+{{ $target := "zh" }}{{ $label := "中文" }}{{ $aria := "Switch to Chinese" }}
+{{ if eq $lang "zh" }}
+  {{ $target = "en" }}{{ $label = "English" }}{{ $aria = "Switch to English" }}
+{{ end }}
+
+{{ if eq $mode "privacy" }}
+  <a data-legacy-lang-switch data-legacy-lang-target="{{ $target }}" class="hidden" href="{{ if eq $lang "zh" }}{{ "privacy/" | relURL }}{{ else }}{{ "privacy/zh/" | relURL }}{{ end }}" aria-label="{{ $aria }}">{{ $label }}</a>
+{{ else }}
+  <button type="button" data-legacy-lang-switch data-legacy-about-lang data-legacy-lang-target="{{ $target }}" class="hidden" aria-label="{{ $aria }}">{{ $label }}</button>
+{{ end }}

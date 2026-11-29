@@ -1,0 +1,35 @@
+{{ $socials := site.Params.social }}
+{{ $urls := dict }}
+
+{{ range $socials }}
+  {{ if or (strings.Contains . "x.com") (strings.Contains . "twitter.com") }}
+    {{ $urls = merge $urls (dict "x" .) }}
+  {{ else if strings.Contains . "soundcloud.com" }}
+    {{ $urls = merge $urls (dict "soundcloud" .) }}
+  {{ else if or (strings.Contains . "youtube.com") (strings.Contains . "youtu.be") }}
+    {{ $urls = merge $urls (dict "youtube" .) }}
+  {{ else if strings.Contains . "bandcamp.com" }}
+    {{ $urls = merge $urls (dict "bandcamp" .) }}
+  {{ end }}
+{{ end }}
+
+{{ $icons := slice
+  (dict "key" "x" "name" "X" "size" 17 "path" "M4 4l11.733 16h4.267l-11.733 -16l-4.267 0 M4 20l6.768 -6.768m2.46 -2.46l6.772 -6.772")
+}}
+
+  {{/*  
+  (dict "key" "soundcloud" "name" "SoundCloud" "size" 20 "path" "M17 11h1c1.38 0 3 1.274 3 3c0 1.657 -1.5 3 -3 3l-6 0v-10c3 0 4.5 1.5 5 4 M9 8l0 9 M6 17l0 -7 M3 16l0 -2")
+  (dict "key" "youtube" "name" "YouTube" "size" 17 "path" "M2 8a4 4 0 0 1 4 -4h12a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-12a4 4 0 0 1 -4 -4v-8 M10 9l5 3l-5 3l0 -6")
+  (dict "key" "bandcamp" "name" "Bandcamp" "size" 18 "path" "M8.5 6h13.5l-7 12h-13l6.5 -12")
+  */}}
+
+{{ range $icons }}
+  {{ $icon := . }}
+  {{ with index $urls $icon.key }}
+    <a href="{{ . }}" target="_blank" rel="noopener noreferrer" title="{{ $icon.name }}" aria-label="{{ $icon.name }}" class="inline-flex transition-colors hover-fast-color hover:text-color-black/90 -mt-0.5">
+      <svg xmlns="http://www.w3.org/2000/svg" width="{{ $icon.size }}" height="{{ $icon.size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="{{ $icon.path }}"/>
+      </svg>
+    </a>
+  {{ end }}
+{{ end }}

@@ -1,267 +1,108 @@
 {{ define "main" }}
 
-{{ $plain := .Content | plainify }}
-{{ $cjkChars := len (findRE "[一-龥ぁ-んァ-ン가-힣]" $plain) }}
-{{ $enWords := $plain | replaceRE "[一-龥ぁ-んァ-ン가-힣]" " " | countwords }}
-{{ $totalWords := add $cjkChars $enWords }}
+{{ $cat := default "Blog" .Params.category }}
 
-{{ $readingUnits := add $cjkChars (mul 2 $enWords) }}
-{{ $readingMinutes := div (add $readingUnits 599) 600 }}
-{{ if lt $readingMinutes 1 }}
-  {{ $readingMinutes = 1 }}
-{{ end }}
+<section data-layout="reader" data-blog-single-frame data-article-frame data-page-wipe class="page-frame page-frame--wide relative flex min-h-0 flex-col">
+  {{ partial "shared/roman-svg-defs.html" . }}
 
-<section class="min-h-screen bg-color-white relative z-10 pt-12 md:pt-28 pb-32 flex flex-col">
+{{/* ---- navigator ---- */}}
+    <div data-reader-scroll data-page-wipe-content class="absolute left-[var(--page-x)] top-1/2 z-20 hidden max-h-[60vh] w-[10rem] -translate-y-1/2 overflow-x-hidden overflow-y-auto pr-2 xl:block">
+      <div class="toc select-none" data-transition-row data-row-order="0">
+        {{ .TableOfContents }}
+      </div>
+    </div>
 
-  <div class="w-full max-w-350 mx-auto px-4 md:px-8 lg:px-12 flex flex-col">
+  <div data-layout-main data-page-wipe-content class="relative flex min-h-0 flex-1 flex-col gap-3">
 
-    {{/*  ------------ Header ------------  */}}
-    <header class="w-full border-[0.5px] border-color-black/20 flex flex-col bg-color-white shadow-[0_10px_40px_rgba(0,0,0,0.02)] mb-10 md:mb-20">
+    <div class="relative min-h-0 flex-1">
 
-       <div class="grid grid-cols-1 lg:grid-cols-12">
+{{/* ============================================================
+     article
+     ============================================================ */}}
+      <div data-article-shell class="relative mx-auto flex h-full min-h-0 w-full max-w-350 flex-col">
 
-          {{/*  Title  */}}
-          <div class="lg:col-span-8 p-6 md:p-10 lg:p-14 border-b-[0.5px] lg:border-b-0 lg:border-r-[0.5px] border-color-black/20 flex flex-col justify-center bg-color-black/1">
+        <div data-article-scroll
+             tabindex="0"
+             class="min-h-0 flex-1 overflow-y-auto overscroll-contain xl:ml-10 outline-none">
 
-             <div class="flex items-center gap-3 mb-6 select-none">
+          <div class="mx-auto w-full max-w-[700px] pt-4 md:pt-7 md:pb-6">
 
-                <span class="w-2 h-2 bg-color-black -mt-0.5"></span>
+            <header data-transition-row data-row-order="1" class="flex flex-col gap-[18px]">
 
-                <span class="font-mono text-[10px] tracking-[0.2em] text-color-black/40 uppercase">
-                  Article
-                </span>
+              <div data-blog-single-meta class="meta-label flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                <a data-page-wipe-text href="{{ printf "category/%s/" ($cat | urlize) | relURL }}"
+                   class="link-rule hover-fast no-underline hover:text-color-black">{{ $cat }}</a>
+                <span data-page-wipe-text>{{ .Date.Format "2006.01.02" }}</span>
+              </div>
 
-             </div>
-
-             <h1 class="font-bgsans text-[30px] md:text-[46px] lg:text-[54px] font-black tracking-tight leading-[1.1] text-color-black m-0 wrap-break-word">
+              <h1 data-page-wipe-text class="m-0 font-primary text-[20px] font-light leading-[1.4] tracking-[0.01em] [overflow-wrap:anywhere]">
                 {{ .Title }}
-             </h1>
+              </h1>
 
-          </div>
+            </header>
 
-          {{/*  元数据  */}}
-          <div class="lg:col-span-4 grid grid-cols-2 grid-rows-2">
+            <article data-transition-row data-page-wipe-prose data-row-order="0" class="article-content prose mt-[50px] md:mt-[100px] max-w-none">
+              {{ .Content }}
+            </article>
 
-             {{/*  Category  */}}
-             <div class="p-6 md:p-8 border-b-[0.5px] border-r-[0.5px] border-color-black/20 flex flex-col justify-center select-none">
-
-                <span class="font-mono text-[9px] tracking-[0.2em] text-color-black/40 uppercase mb-2">
-                  Category
-                </span>
-
-                {{ $cat := default "Blog" .Params.category }}
-                <a href="{{ printf "category/%s/" ($cat | urlize) | relURL }}"
-                   class="font-smsans text-[12px] md:text-[13px] font-bold text-color-black uppercase tracking-wider no-underline cursor-pointer">
-                  {{ $cat }}
-                </a>
-
-             </div>
-
-             {{/*  Published Date  */}}
-             <div class="p-6 md:p-8 border-b-[0.5px] border-color-black/20 flex flex-col justify-center select-none">
-
-                <span class="font-mono text-[9px] tracking-[0.2em] text-color-black/40 uppercase mb-2">
-                  Published
-                </span>
-
-                <span class="font-mono text-[11px] font-bold text-color-black tracking-widest">
-                  {{ .Date.Format "2006.01.02" }}
-                </span>
-
-             </div>
-
-             {{/*  字数统计  */}}
-             <div class="p-6 md:p-8 border-r-[0.5px] border-color-black/20 flex flex-col justify-center select-none">
-
-                <span class="font-mono text-[9px] tracking-[0.2em] text-color-black/40 uppercase mb-2">
-                  Words
-                </span>
-
-                <span class="font-mono text-[11px] font-bold text-color-black tracking-widest">
-                  {{ $totalWords }}
-                </span>
-
-             </div>
-
-             {{/*  预计阅读时长  */}}
-             <div class="p-6 md:p-8 flex flex-col justify-center bg-color-black/1 select-none">
-
-                <span class="font-mono text-[9px] tracking-[0.2em] text-color-black/40 uppercase mb-2">
-                  Read Time
-                </span>
-
-                <span class="font-mono text-[11px] font-bold text-color-black tracking-widest">
-                  {{ $readingMinutes }} MIN
-                </span>
-
-             </div>
-
-          </div>
-       </div>
-    </header>
-
-    <div class="flex flex-col lg:grid lg:grid-cols-[15.5rem_1fr] lg:grid-rows-[min-content_1fr] gap-12 lg:gap-20 items-start w-full">
-
-      {{/*  ------------ 侧边栏 ------------  */}}
-      <aside class="w-full lg:w-62 shrink-0 flex flex-col gap-10 z-20 lg:row-start-1 lg:row-end-2 lg:col-start-1 lg:col-end-2">
-
-        {{/*  返回按钮  */}}
-        <button onclick="smartBack()" class="group flex items-center gap-4 bg-transparent border-none p-0 cursor-pointer w-fit text-left">
-
-          <div class="w-8 h-8 border-[0.5px] border-color-black/20 flex items-center justify-center bg-color-white group-hover:border-color-black/40 transition-colors duration-300 ease-[cubic-bezier(0.7,0,0.3,1)]">
-
-            <svg class="w-3 h-3 text-color-black/40 group-hover:text-color-black/60 group-hover:-translate-x-px transition-all duration-300 ease-[cubic-bezier(0.7,0,0.3,1)]" viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M28 12H4M11 5l-7 7 7 7"/>
-            </svg>
-
-          </div>
-
-          <span class="font-mono text-[10px] tracking-[0.2em] uppercase text-color-black/50 group-hover:text-color-black/70 transition-colors pt-px duration-300 ease-[cubic-bezier(0.7,0,0.3,1)]">
-            Back
-          </span>
-
-        </button>
-
-        {{/*  Tags  */}}
-        {{ if .Params.tag }}
-        <div class="flex flex-col border-l-[0.5px] border-color-black/20 pl-4 py-1">
-
-          <span class="font-mono text-[9px] tracking-[0.2em] uppercase text-color-black/30 mb-3 select-none">
-            Tags
-          </span>
-
-          <div class="flex flex-wrap gap-2">
-
-            {{ range .Params.tag }}
-              {{ $tagURL := printf "tag/%s/" (. | urlize) | relURL }}
-              <a href="{{ $tagURL }}" class="px-2 py-1 bg-color-black/5 border-[0.5px] border-color-black/10 font-primary text-[11px] text-color-black/60 uppercase tracking-[0.07em] hover:bg-color-black hover:text-color-white transition-colors duration-200 ease-out">
-              <span class="font-mono text-[11px]">
-                #
-              </span>
-                {{ . }}
-              </a>
+            {{ with .Params.tag }}
+              <section data-blog-article-tags data-transition-row data-row-order="0" class="mt-20 mb-5 md:hidden" aria-label="Tags">
+                <div data-page-wipe-prose class="mt-3 flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-2">
+                  {{ partial "blog/tag-links.html" . }}
+                </div>
+              </section>
             {{ end }}
 
           </div>
+
         </div>
-        {{ end }}
 
-      </aside>
-
-      {{/*  ------------ Navigator ------------  */}}
-      <div class="flex flex-col w-full border-t-[0.5px] border-color-black/10 pt-8 lg:mt-4 lg:border-t-0 lg:pt-0 lg:row-start-2 lg:row-end-3 lg:col-start-1 lg:col-end-2 lg:sticky lg:top-32 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto">
-
-        {{/*  移动端折叠触发器  */}}
-        <button onclick="toggleMobileToc()" class="flex items-center justify-between w-full lg:select-none lg:pointer-events-none cursor-pointer group bg-transparent border-none p-0 text-left mb-6">
-          <div class="flex items-center gap-3">
-
-            <div id="toc-dot" class="w-1.5 h-1.5 -mt-px bg-color-red/40"></div>
-
-            <span class="font-mono text-[9px] tracking-[0.2em] uppercase text-color-black/40">
-              Navigator
-            </span>
-
-          </div>
-
-          <div id="toc-icon-box" class="lg:hidden w-6 h-6 border-[0.5px] border-color-black/20 flex items-center justify-center transition-colors duration-250 ease-out">
-            <div class="relative w-2 h-2">
-
-              <div class="absolute top-1/2 left-0 w-full h-[0.5px] bg-color-black/40 -translate-y-1/2"></div>
-
-              <div id="toc-icon-v" class="absolute top-0 left-1/2 w-[0.5px] h-full bg-color-black/40 -translate-x-1/2 transition-transform duration-100 ease-out"></div>
-
-            </div>
-
-          </div>
-        </button>
-
-        {{/*  目录正文  */}}
-        <div id="toc-wrapper" class="toc-wrapper hidden lg:block overflow-hidden transition-all duration-500">
-          <div class="toc-inner">
-
-            <nav class="radar-toc-nav radar-toc pb-2 lg:pb-0 font-secondary text-[13px] text-color-black/60">
-              {{ .TableOfContents }}
-            </nav>
-
-          </div>
+        <div data-scrollbar aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-1 opacity-0 transition-opacity">
+          <div data-scrollbar-thumb class="pointer-events-auto absolute right-0 top-0 w-full cursor-grab bg-color-black/30 transition-colors hover:bg-color-black/50"></div>
         </div>
 
       </div>
 
-      {{/*  ------------ 内容区 ------------  */}}
-      <div class="flex-1 w-full min-w-0 lg:row-start-1 lg:row-end-3 lg:col-start-2 lg:col-end-3">
-
-        <div class="w-full max-w-200">
-
-          {{/*  正文  */}}
-          <div class="article-content prose max-w-none font-primary wrap-break-word">
-            {{ .Content }}
-          </div>
-
-          {{/*  Article Footer  */}}
-          <footer class="w-full mt-24 md:mt-32 pt-4 md:pt-6 md:border-t-[0.5px] md:border-color-black/20 flex flex-col md:flex-row items-center justify-between gap-8">
-
-            <div class="hidden md:flex items-center gap-4 w-full md:w-auto select-none">
-              <span class="w-5 h-[0.5px] bg-color-black/20 -mt-px"></span>
-              <span class="font-mono text-[9px] tracking-[0.2em] uppercase text-color-black/30">
-                End of Article
-              </span>
-            </div>
-
-            <div class="md:hidden flex items-center gap-4 w-full md:w-auto justify-center select-none">
-              <span class="w-6 h-[0.5px] bg-color-black/20 -mt-px"></span>
-              <span class="font-mono text-[9px] tracking-[0.2em] uppercase text-color-black/30">
-                End
-              </span>
-              <span class="w-6 h-[0.5px] bg-color-black/20 -mt-px"></span>
-            </div>
-
-            <div class="hidden md:flex items-center gap-8">
-
-              {{/*  交互  */}}
-               <button onclick="smartBack()" class="font-mono text-[9px] tracking-[0.2em] uppercase text-color-black/30 hover:text-color-black/70 transition-colors border-none p-0 cursor-pointer duration-300 ease-[cubic-bezier(0.7,0,0.3,1)]">
-                  Back
-               </button>
-
-               <button onclick="customSmoothScroll(0, 800)" class="font-mono text-[9px] tracking-[0.2em] uppercase text-color-black/30 hover:text-color-black/70 transition-colors duration-300 ease-[cubic-bezier(0.7,0,0.3,1)] border-none p-0 cursor-pointer flex items-center gap-1.5 group">
-                  Jump to Top
-
-                  <svg class="w-3 h-3 -mt-[2px] group-hover:-translate-y-px transition-transform duration-300 ease-[cubic-bezier(0.7,0,0.3,1)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 19V5M5 12l7-7 7 7"/>
-                  </svg>
-
-               </button>
-
-            </div>
-          </footer>
-
-          {{/*  评论区  */}}
-          {{ partial "comments.html" . }}
-
-        </div>
-      </div>
     </div>
+
   </div>
 
-</section>
+{{/* ---- footer ---- */}}
+  <footer data-layout-controls data-transition-fade data-page-wipe-footer class="flex flex-none items-end justify-between gap-2 md:gap-4 max-md:flex-col max-md:items-stretch">
+    <div class="footer-left">
+      <a href="{{ "blog/" | relURL }}"
+         data-back data-back-list="blog" data-page-wipe-control
+         data-back-fallback="{{ "blog/" | relURL }}"
+         class="filter-btn text-color-black/35 no-underline hover-short-color">
+        Back
+      </a>
+    </div>
 
+    {{ with .Params.tag }}
+      <div data-page-wipe-prose class="flex flex-wrap items-baseline justify-end gap-x-5 gap-y-1 pb-0.5 max-md:hidden">
+        {{ partial "blog/tag-links.html" . }}
+      </div>
+    {{ end }}
+  </footer>
+
+</section>
 
 {{ $js := resources.Get "js/blog-single.js" }}
 {{ if hugo.IsProduction }}
   {{ $js = $js | minify | fingerprint }}
 {{ end }}
-<script src="{{ $js.RelPermalink }}" {{ if hugo.IsProduction }}integrity="{{ $js.Data.Integrity }}"{{ end }}></script>
+<script src="{{ $js.RelPermalink }}{{ if not hugo.IsProduction }}?v={{ now.Unix }}{{ end }}" {{ if hugo.IsProduction }}integrity="{{ $js.Data.Integrity }}"{{ end }}></script>
 
 {{ $js := resources.Get "js/prose-controller.js" }}
 {{ if hugo.IsProduction }}
   {{ $js = $js | minify | fingerprint }}
 {{ end }}
-<script src="{{ $js.RelPermalink }}" {{ if hugo.IsProduction }}integrity="{{ $js.Data.Integrity }}"{{ end }}></script>
+<script src="{{ $js.RelPermalink }}{{ if not hugo.IsProduction }}?v={{ now.Unix }}{{ end }}" {{ if hugo.IsProduction }}integrity="{{ $js.Data.Integrity }}"{{ end }}></script>
 
 {{ $js := resources.Get "js/inline-audio-player.js" }}
 {{ if hugo.IsProduction }}
   {{ $js = $js | minify | fingerprint }}
 {{ end }}
-<script src="{{ $js.RelPermalink }}" {{ if hugo.IsProduction }}integrity="{{ $js.Data.Integrity }}"{{ end }}></script>
+<script src="{{ $js.RelPermalink }}{{ if not hugo.IsProduction }}?v={{ now.Unix }}{{ end }}" {{ if hugo.IsProduction }}integrity="{{ $js.Data.Integrity }}"{{ end }}></script>
 
 {{ end }}

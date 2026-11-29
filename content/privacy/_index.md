@@ -6,7 +6,9 @@ date: 2026-08-06
 
 ## Information Collection
 
-This website does **not** use cookies, fingerprinting scripts, or advertising trackers.
+This website does **not** use fingerprinting scripts or advertising trackers.
+
+When you change the language, this website sets a functional cookie (`site_lang`) to remember your most recently selected language. This cookie expires after one year and is not used for advertising or tracking.
 
 ### Vercel Analytics & Speed Insights
 

@@ -1,6 +1,15 @@
 {
   "headers": [
     {
+      "source": "/images/tex/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800, stale-while-revalidate=2592000"
+        }
+      ]
+    },
+    {
       "source": "/index.xml",
       "headers": [
         { "key": "Content-Type", "value": "application/rss+xml; charset=utf-8" }

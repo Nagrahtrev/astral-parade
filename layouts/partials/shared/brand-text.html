@@ -1,0 +1,2 @@
+{{- $brand := partial "shared/brand-name.html" . -}}
+{{- replaceRE "nova\\+z" $brand . | safeHTML -}}

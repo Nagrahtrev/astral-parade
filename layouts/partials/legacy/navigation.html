@@ -1,0 +1,11 @@
+{{ $menu := where site.Menus.main "URL" "ne" "/" }}
+
+<details data-basic-navigation class="hidden">
+  <summary>Menu</summary>
+  <nav aria-label="Primary">
+    <a href="{{ site.Home.RelPermalink }}">Home</a>
+    {{ range $menu }}
+      <a href="{{ .URL }}">{{ .Name }}</a>
+    {{ end }}
+  </nav>
+</details>

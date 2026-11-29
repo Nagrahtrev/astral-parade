@@ -1,0 +1,196 @@
+﻿{{ $pages := sort .Pages "Date" "desc" }}
+{{ $pageSize := 8 }}
+{{ $paginator := .Paginate $pages $pageSize }}
+{{ $pageURLs := slice }}
+{{ range $paginator.Pagers }}
+  {{ $pageURLs = $pageURLs | append .URL }}
+{{ end }}
+
+{{ partial "shared/roman-svg-defs.html" . }}
+
+{{ $allCategories := slice }}
+{{ $allYears := slice }}
+
+{{ range where site.RegularPages "Section" "blog" }}
+  {{ $cat := default "Blog" .Params.category }}
+  {{ if not (in $allCategories $cat) }}
+    {{ $allCategories = $allCategories | append $cat }}
+  {{ end }}
+
+  {{ $year := .Date.Format "2006" }}
+  {{ if not (in $allYears $year) }}
+    {{ $allYears = $allYears | append $year }}
+  {{ end }}
+{{ end }}
+
+{{ $default := false }}
+{{ if $pages }}
+  {{ $default = index $pages 0 }}
+  {{ $latestDate := $default.Date }}
+  {{ range $pages }}
+    {{ if and (eq .Date $latestDate) .File }}
+      {{ if gt .File.BaseFileName $default.File.BaseFileName }}
+        {{ $default = . }}
+      {{ end }}
+    {{ end }}
+  {{ end }}
+{{ end }}
+
+{{/* ============================================================
+     blog list
+     ============================================================ */}}
+
+<section data-layout="reader" data-blog-list-frame data-blog-page-wipe data-blog-page-size="{{ $pageSize }}" data-blog-pages="{{ $pageURLs | jsonify }}" data-blog-server-page="{{ $paginator.PageNumber }}" class="page-frame page-frame--wide flex min-h-0 flex-col">
+
+  <div data-layout-main data-blog-list-scroll data-reader-scroll class="optical-center flex min-h-0 flex-1 flex-col justify-center overflow-hidden max-md:justify-start max-md:overflow-y-auto max-md:py-4">
+
+    <div data-blog-list-content class="grid min-h-0 items-center md:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] md:gap-x-23 max-md:flex max-md:shrink-0 max-md:flex-col max-md:items-stretch max-md:gap-0">
+
+      {{ with $default }}
+        <article class="min-w-0 max-md:hidden translate-y-[-5px]">
+          <a href="{{ .Permalink }}"
+             data-blog-preview
+             data-transition-sequence
+             class="flex flex-col gap-[13px] no-underline">
+
+            <span data-transition-row data-blog-wipe-text class="meta-label" data-blog-preview-category>{{ default "Blog" .Params.category }}</span>
+
+            <h2 data-transition-row data-blog-wipe-text data-blog-preview-title
+                class="m-0 line-clamp-2 max-w-[27ch] font-primary text-[28px] font-light leading-tight tracking-[-0.01em] [overflow-wrap:anywhere]">
+              {{ .Title }}
+            </h2>
+
+            <p data-transition-row data-blog-wipe-text data-blog-preview-excerpt
+               class="line-clamp-3 max-w-[65ch] font-primary text-[14px] leading-[1.7] text-[color:var(--meta)] max-md:line-clamp-2">
+              {{ .Summary | plainify | truncate 220 }}
+            </p>
+
+          </a>
+        </article>
+      {{ end }}
+
+      <div data-transition-sequence data-blog-list class="flex min-h-0 min-w-0 flex-col justify-center max-md:mx-auto max-md:w-full max-md:max-w-[34rem] max-md:justify-start max-md:gap-5">
+        {{ range $paginator.Pages }}
+          {{ partial "blog/list-item.html" . }}
+        {{ end }}
+      </div>
+
+    </div>
+
+    <section id="blog-filter-panel" data-blog-filter-panel hidden inert aria-labelledby="blog-filter-title" class="mx-auto w-full max-w-[34rem] shrink-0 md:hidden">
+      <h2 id="blog-filter-title" data-blog-filter-title data-transition-row class="m-0 font-primary text-[36px] font-light italic leading-none tracking-[-0.045em]"></h2>
+      <nav data-blog-filter-options class="mt-7 flex flex-col gap-2" aria-labelledby="blog-filter-title"></nav>
+    </section>
+  </div>
+
+  <template data-blog-list-source>
+    {{ range $pages }}
+      {{ partial "blog/list-item.html" . }}
+    {{ end }}
+  </template>
+
+{{/* ---- footer ---- */}}
+  <footer data-layout-controls data-blog-footer data-transition-fade class="flex flex-none items-end justify-between gap-2 md:gap-4 max-md:flex-wrap max-md:items-center max-md:gap-x-3 max-md:gap-y-1">
+
+    <div class="footer-left max-md:flex-wrap max-md:gap-x-6 max-md:gap-y-2">
+
+      {{ if eq .Data.Singular "tag" }}
+        <div class="group relative" data-filter-dropdown data-filter-kind="tags">
+          <a href="{{ (site.GetPage "section" "blog").RelPermalink }}" class="filter-btn text-color-black/35 hover-short-color no-underline max-md:hidden">Tags</a>
+          <button type="button" data-blog-filter-toggle="tags" aria-expanded="false" aria-controls="blog-filter-panel" class="filter-btn hover-short-color md:hidden">Tags</button>
+          <div class="absolute bottom-full left-0 z-20 flex w-max max-w-[min(90vw,calc(var(--content-max)-2*var(--page-x)))] flex-wrap gap-x-5 gap-y-2 pb-4 invisible opacity-0 pointer-events-none hover-fast-opacity select-none">
+            {{/*  <a href="{{ (site.GetPage "section" "blog").RelPermalink }}" data-blog-filter-desktop-only
+               class="whitespace-nowrap text-[13px] uppercase tracking-[0.08em] filter-option">All</a>  */}}
+            {{ range $name, $taxonomy := site.Taxonomies.tag }}
+              <a href="{{ .Page.RelPermalink }}"
+                 class="whitespace-nowrap text-[13px] uppercase tracking-[0.08em] filter-option {{ if eq (lower $.Title) (lower $name) }}is-active{{ end }}">
+                 <span class="md:hidden" aria-hidden="true"># </span>{{ .Page.Title }}
+              </a>
+            {{ end }}
+          </div>
+        </div>
+      {{ else }}
+        <div class="group relative" data-filter-dropdown data-filter-kind="category">
+          <a href="{{ (site.GetPage "section" "blog").RelPermalink }}" class="filter-btn text-color-black/35 hover-short-color no-underline max-md:hidden">Category</a>
+          <button type="button" data-blog-filter-toggle="category" aria-expanded="false" aria-controls="blog-filter-panel" class="filter-btn hover-short-color md:hidden">Category</button>
+          <div class="absolute bottom-full left-0 z-20 flex w-max max-w-[min(90vw,calc(var(--content-max)-2*var(--page-x)))] flex-wrap gap-x-5 gap-y-2 pb-4 invisible opacity-0 pointer-events-none hover-fast-opacity select-none">
+            <a href="{{ (site.GetPage "section" "blog").RelPermalink }}"
+               class="whitespace-nowrap text-[13px] uppercase tracking-[0.08em] filter-option {{ if not $.Data.Term }}is-active{{ end }}">All</a>
+            {{ range $allCategories }}
+              <a href="{{ printf "category/%s/" (. | urlize) | relURL }}"
+                 class="whitespace-nowrap text-[13px] uppercase tracking-[0.08em] filter-option {{ if eq (lower $.Data.Term) (lower .) }}is-active{{ end }}">{{ . }}</a>
+            {{ end }}
+          </div>
+        </div>
+
+        <div class="group relative" data-filter-dropdown data-filter-kind="year">
+          <a href="{{ (site.GetPage "section" "blog").RelPermalink }}" class="filter-btn text-color-black/35 hover-short-color no-underline max-md:hidden">Year</a>
+          <button type="button" data-blog-filter-toggle="year" aria-expanded="false" aria-controls="blog-filter-panel" class="filter-btn hover-short-color md:hidden">Year</button>
+          <div class="absolute bottom-full left-0 z-20 flex w-max max-w-[min(90vw,calc(var(--content-max)-2*var(--page-x)))] flex-wrap gap-x-5 gap-y-2 pb-4 md:ml-1 invisible opacity-0 pointer-events-none hover-fast-opacity select-none">
+            <a href="{{ (site.GetPage "section" "blog").RelPermalink }}"
+               class="whitespace-nowrap text-[13px] uppercase tracking-[0.08em] filter-option {{ if not $.Data.Term }}is-active{{ end }}">All</a>
+            {{ range $allYears }}
+              <a href="{{ printf "year/%s/" (. | urlize) | relURL }}"
+                 class="whitespace-nowrap text-[13px] uppercase tracking-[0.08em] filter-option {{ if eq (lower $.Data.Term) (lower .) }}is-active{{ end }}">{{ . }}</a>
+            {{ end }}
+          </div>
+        </div>
+      {{ end }}
+
+    </div>
+    <div class="flex flex-col items-end gap-2 max-md:ml-auto max-md:shrink-0">
+        <nav data-blog-pagination class="pager flex-none{{ if le $paginator.TotalPages 1 }} hidden{{ end }}" aria-label="Pagination">
+          {{ range $paginator.Pagers }}
+            {{ if eq . $paginator }}
+              <span class="page-btn active max-md:hidden" aria-current="page" aria-label="Page {{ .PageNumber }}">{{ partial "shared/roman-svg.html" .PageNumber }}</span>
+            {{ else }}
+              <a href="{{ .URL }}" class="page-btn max-md:hidden" aria-label="Page {{ .PageNumber }}">{{ partial "shared/roman-svg.html" .PageNumber }}</a>
+            {{ end }}
+          {{ end }}
+
+          {{ if $paginator.HasPrev }}
+            <a href="{{ $paginator.Prev.URL }}" class="nav-btn nav-prev" aria-label="Previous page">
+              {{ partial "shared/pager-arrow.html" (dict "direction" "prev") }}
+            </a>
+          {{ else }}
+            <button class="nav-btn nav-prev" disabled aria-label="Previous page">
+              {{ partial "shared/pager-arrow.html" (dict "direction" "prev") }}
+            </button>
+          {{ end }}
+
+          {{ if $paginator.HasNext }}
+            <a href="{{ $paginator.Next.URL }}" class="nav-btn nav-next" aria-label="Next page">
+              {{ partial "shared/pager-arrow.html" (dict "direction" "next") }}
+            </a>
+          {{ else }}
+            <button class="nav-btn nav-next" disabled aria-label="Next page">
+              {{ partial "shared/pager-arrow.html" (dict "direction" "next") }}
+            </button>
+          {{ end }}
+        </nav>
+
+      {{ if eq .Data.Singular "tag" }}
+        <div class="flex flex-wrap items-baseline justify-end gap-x-5 gap-y-1">
+          <span class="meta-label pb-0.5 text-color-black/60">#{{ $.Title }}</span>
+        </div>
+      {{ end }}
+    </div>
+
+  </footer>
+
+</section>
+
+{{ $js := resources.Get "js/blog-list-preview.js" }}
+{{ if hugo.IsProduction }}
+  {{ $js = $js | minify | fingerprint }}
+{{ end }}
+<script src="{{ $js.RelPermalink }}" {{ if hugo.IsProduction }}integrity="{{ $js.Data.Integrity }}" {{ end }}defer></script>
+
+{{ $mobileJS := resources.Get "js/blog-list-mobile.js" }}
+{{ if not $mobileJS }}
+  {{ $mobileJS = resources.FromString "js/blog-list-mobile.js" (os.ReadFile "assets/js/blog-list-mobile.js") }}
+{{ end }}
+{{ if hugo.IsProduction }}
+  {{ $mobileJS = $mobileJS | minify | fingerprint }}
+{{ end }}
+<script src="{{ $mobileJS.RelPermalink }}" {{ if hugo.IsProduction }}integrity="{{ $mobileJS.Data.Integrity }}" {{ end }}defer></script>
