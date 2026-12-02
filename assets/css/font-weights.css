@@ -28,60 +28,8 @@
   font-display: swap;
 }
 
-/* ---- 日文 ---- */
-
-@font-face {
-  font-family: 'Blog CJK JP';
-  src: url('/fonts/Noto-Serif-CJK-JP-VF-subset.woff2') format('woff2');
-  font-weight: 300;
-  font-variation-settings: "wght" 400;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Blog CJK JP';
-  src: url('/fonts/Noto-Serif-CJK-JP-VF-subset.woff2') format('woff2');
-  font-weight: 400;
-  font-variation-settings: "wght" 500;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Blog CJK JP';
-  src: url('/fonts/Noto-Serif-CJK-JP-VF-subset.woff2') format('woff2');
-  font-weight: 500;
-  font-variation-settings: "wght" 600;
-  font-display: swap;
-}
-
-/* ---- 韩文 ---- */
-
-@font-face {
-  font-family: 'Blog CJK KR';
-  src: url('/fonts/Noto-Serif-CJK-KR-VF-subset.woff2') format('woff2');
-  font-weight: 300;
-  font-variation-settings: "wght" 400;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Blog CJK KR';
-  src: url('/fonts/Noto-Serif-CJK-KR-VF-subset.woff2') format('woff2');
-  font-weight: 400;
-  font-variation-settings: "wght" 500;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Blog CJK KR';
-  src: url('/fonts/Noto-Serif-CJK-KR-VF-subset.woff2') format('woff2');
-  font-weight: 500;
-  font-variation-settings: "wght" 600;
-  font-display: swap;
-}
-
 [data-blog-list-frame] {
-  --font-primary: 'fraunces', 'Blog CJK SC', 'Blog CJK JP', 'Blog CJK KR', 'Noto Serif', serif;
+  --font-primary: 'fraunces', 'Blog CJK SC', 'Noto Serif', serif;
 }
 
 /* ============================================================
@@ -117,24 +65,8 @@
 }
 
 @font-face {
-  font-family: 'Prose CJK JP';
-  src: url('/fonts/Prose-CJK-JP-400.woff2') format('woff2');
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Prose CJK KR';
-  src: url('/fonts/Prose-CJK-KR-400.woff2') format('woff2');
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
   font-family: 'Prose Noto Serif';
-  src: url('/fonts/Prose-Noto-Serif-400.woff2') format('woff2');
+  src: url('/fonts/Prose-Noto-Serif-300.woff2') format('woff2');
   font-weight: 100 900;
   font-stretch: 62.5% 100%;
   font-style: normal;
@@ -143,8 +75,54 @@
 
 @font-face {
   font-family: 'Prose Noto Serif';
-  src: url('/fonts/Prose-Noto-Serif-400-Italic.woff2') format('woff2');
+  src: url('/fonts/Prose-Noto-Serif-300-Italic.woff2') format('woff2');
   font-weight: 100 900;
+  font-stretch: 62.5% 100%;
+  font-style: italic;
+  font-display: swap;
+}
+
+/* ---- 粗体主字体 ---- */
+
+@font-face {
+  font-family: 'Prose Fraunces Bold';
+  src: url('/fonts/Prose-Fraunces-500.woff2') format('woff2');
+  font-weight: 600 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Prose Fraunces Bold';
+  src: url('/fonts/Prose-Fraunces-500-Italic.woff2') format('woff2');
+  font-weight: 600 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+/* ---- 粗体回退字体 ---- */
+
+@font-face {
+  font-family: 'Prose CJK SC Bold';
+  src: url('/fonts/Prose-CJK-SC-600.woff2') format('woff2');
+  font-weight: 600 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Prose Noto Serif Bold';
+  src: url('/fonts/Prose-Noto-Serif-500.woff2') format('woff2');
+  font-weight: 600 900;
+  font-stretch: 62.5% 100%;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Prose Noto Serif Bold';
+  src: url('/fonts/Prose-Noto-Serif-500-Italic.woff2') format('woff2');
+  font-weight: 600 900;
   font-stretch: 62.5% 100%;
   font-style: italic;
   font-display: swap;
@@ -156,7 +134,7 @@
 [data-about-chapter-panel] > h2[data-page-wipe-text],
 [data-disco-note-content],
 [data-single-mobile-note-content] {
-  --font-primary: 'Prose Fraunces', 'Prose CJK SC', 'Prose CJK JP', 'Prose CJK KR', 'Prose Noto Serif', serif;
+  --font-primary: 'Prose Fraunces', 'Prose CJK SC', 'Prose Noto Serif', serif;
 }
 
 [data-disco-note-content],
@@ -166,4 +144,13 @@
 
 .article-content.prose {
   font-weight: 300;
+}
+
+:is(.prose, .about-chapter-content, [data-disco-note-content], [data-single-mobile-note-content]) :is(strong, b):not(:where([class~="not-prose"], [class~="not-prose"] *)),
+.article-content.prose :is(strong, b):not(:where([class~="not-prose"], [class~="not-prose"] *)) :where(em):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
+  font-family: 'Prose Fraunces Bold', 'Prose CJK SC Bold', 'Prose Noto Serif Bold', serif;
+}
+
+.article-content.prose :where(b):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
+  font-weight: 700;
 }

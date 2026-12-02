@@ -52,15 +52,31 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover" />
 
-<title>
-  {{ if .IsHome }}
-    {{ site.Title }}
-  {{ else if eq .Kind "404" }}
-    404 NOT FOUND - {{ site.Title }}
-  {{ else }}
-    {{ .Title }} - {{ site.Title }}
-  {{ end }}
-</title>
+{{/* ---- 标题 ---- */}}
+{{- $pageTitle := .Title -}}
+{{- if .IsHome -}}
+  {{- $pageTitle = site.Title -}}
+{{- else if eq .Kind "404" -}}
+  {{- $pageTitle = "page not found" -}}
+{{- else if and (eq .Kind "term") (in (slice "category" "year" "tag") .Type) -}}
+  {{- $pageTitle = printf "blog · %s" .Title -}}
+{{- else if and (eq .Kind "taxonomy") (in (slice "category" "year" "tag") .Type) -}}
+  {{- $pageTitle = printf "blog · %s" (lower .Title) -}}
+{{- else if and (eq .Kind "section") (in (slice "discography" "blog" "about" "privacy") .Section) -}}
+  {{- $pageTitle = lower .Title -}}
+{{- end -}}
+<title>{{ $pageTitle }}</title>
+<script>
+  window.formatPageTitle = function (text) {
+    var str = String(text == null ? '' : text);
+    if (typeof String.fromCodePoint !== 'function') return str;
+    return str.replace(/[A-Za-z]/g, function (ch) {
+      var code = ch.charCodeAt(0);
+      return String.fromCodePoint(code <= 90 ? code + 0x1D427 : code + 0x1D421);
+    });
+  };
+  document.title = window.formatPageTitle(document.title);
+</script>
 
 <meta name="description" content="{{ with .Description }}{{ . }}{{ else }}{{ site.Params.description }}{{ end }}" />
 
@@ -102,11 +118,11 @@
 {{/* ---- Texture ---- */}}
 <script data-texture-src="{{ "/images/visuals/paper-1.png" | relURL }}">
   (function () {
-    var key = 'paperTextureV1';
     var script = document.currentScript;
     var src = script && script.getAttribute('data-texture-src');
     if (!src) return;
 
+    var key = 'paperTextureV1:' + src;
     var root = document.documentElement;
 
     try {
@@ -161,7 +177,7 @@
 {{/* ---- Robots ---- */}}
 {{ if or (eq .RelPermalink "/404.html") }}
 <meta name="robots" content="noindex, nofollow" />
-{{ else if and (eq .Kind "term") (or (eq .Type "tag") (eq .Type "year") (eq .Type "category")) }}
+{{ else if or (and (eq .Kind "term") (or (eq .Type "tag") (eq .Type "year") (eq .Type "category"))) (eq .Params.release_preview true) }}
 <meta name="robots" content="noindex, follow" />
 {{ end }}
 

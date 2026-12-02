@@ -32,13 +32,13 @@
   <div class="header-player-body">
     <div class="header-player-meta">
       <div id="player-title-wrapper" class="header-player-title-wrapper">
-        <a id="player-title" class="header-player-title" aria-live="polite">Loading...</a>
+        <a id="player-title" class="header-player-title" aria-live="polite"><span data-audio-title></span><span data-audio-loading-label aria-hidden="true">Loading<span>...</span></span></a>
       </div>
-      <span id="player-time" class="header-player-time select-none">0:00 / 0:00</span>
+      <span id="player-time" class="header-player-time select-none">0:00 / --:--</span>
     </div>
 
     <div id="player-progress-container" class="header-player-progress" role="slider" tabindex="0"
-         aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+         aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="true">
       <div class="header-player-progress-track"></div>
       <div id="player-progress-bar" class="header-player-progress-bar"></div>
     </div>

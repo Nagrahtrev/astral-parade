@@ -1,4 +1,4 @@
-﻿{{ $pages := sort .Pages "Date" "desc" }}
+{{ $pages := partial "blog/sort-pages.html" .Pages }}
 {{ $pageSize := 8 }}
 {{ $paginator := .Paginate $pages $pageSize }}
 {{ $pageURLs := slice }}
@@ -26,14 +26,6 @@
 {{ $default := false }}
 {{ if $pages }}
   {{ $default = index $pages 0 }}
-  {{ $latestDate := $default.Date }}
-  {{ range $pages }}
-    {{ if and (eq .Date $latestDate) .File }}
-      {{ if gt .File.BaseFileName $default.File.BaseFileName }}
-        {{ $default = . }}
-      {{ end }}
-    {{ end }}
-  {{ end }}
 {{ end }}
 
 {{/* ============================================================

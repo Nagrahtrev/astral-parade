@@ -14,13 +14,11 @@ window.pageReady(() => {
 
   const onDragMove = (e) => {
     if (!activeDrag) return;
-    const { audio, progressFill, progressContainer } = activeDrag;
-    if (!audio.duration) return;
+    const { audio, progressContainer, seek } = activeDrag;
     const rect = progressContainer.getBoundingClientRect();
     let percent = (getClientX(e) - rect.left) / rect.width;
     percent = Math.max(0, Math.min(percent, 1));
-    audio.currentTime = percent * audio.duration;
-    progressFill.style.width = `${percent * 100}%`;
+    seek(percent * audio.duration);
   };
 
   const onDragEnd = () => {
@@ -34,6 +32,7 @@ window.pageReady(() => {
   window.addEventListener('mouseup', onDragEnd, { signal: pageSignal });
   window.addEventListener('touchmove', onDragMove, { passive: true, signal: pageSignal });
   window.addEventListener('touchend', onDragEnd, { signal: pageSignal });
+  pageSignal?.addEventListener('abort', onDragEnd, { once: true });
 
   const clamp = (v) => Math.max(0, Math.min(1, v));
 
@@ -49,7 +48,7 @@ window.pageReady(() => {
     rafRef.id = requestAnimationFrame(tick);
   };
 
-  const fadeOutAndPause = (audio, rafRef) => {
+  const fadeOutAndPause = (audio, rafRef, pause) => {
     cancelAnimationFrame(rafRef.id);
     const startVol = audio.volume;
     const start = performance.now();
@@ -59,7 +58,7 @@ window.pageReady(() => {
       if (vol > 0) {
         rafRef.id = requestAnimationFrame(tick);
       } else {
-        audio.pause();
+        pause();
         audio.volume = 1;
       }
     };
@@ -70,7 +69,7 @@ window.pageReady(() => {
 
   players.forEach(player => {
     const src = player.dataset.src;
-    const audio = new Audio(src);
+    const audio = new Audio();
     audio.preload = 'metadata';
     const fadeRAF = { id: null };
 
@@ -96,40 +95,41 @@ window.pageReady(() => {
     };
 
     let marqueeFromPos = 0;
+    const options = { signal: pageSignal };
+
+    const playback = window.createAudioPlayback(audio, {
+      signal: pageSignal,
+      update(playing, loading) {
+        if (marqueeRunning && (!playing || loading)) marqueeFromPos = captureMarqueePos();
+        titleEl.toggleAttribute('data-audio-loading', loading);
+        setPlaying(playing);
+        if (playing && !loading) {
+          if (!marqueeRunning) startMarquee(marqueeFromPos);
+        } else {
+          stopMarquee();
+          if (loading) titleEl.style.transform = '';
+        }
+      },
+      cancelFade: () => cancelAnimationFrame(fadeRAF.id),
+      fadeOut: pause => fadeOutAndPause(audio, fadeRAF, pause),
+    });
 
     playBtn.addEventListener('click', () => {
-      if (audio.paused) {
-        players.forEach(other => {
-          if (other !== player && other.classList.contains('is-playing')) {
-            const otherBtn = other.querySelector('.inline-audio-play-btn');
-            if (otherBtn) otherBtn.click();
-          }
-        });
-        setPlaying(true);
-        startMarquee(marqueeFromPos);
-        fadeIn(audio, 1, fadeRAF);
-        audio.play().catch(err => console.warn('Audio playback failed:', err));
-      } else {
-        marqueeFromPos = captureMarqueePos();
-        stopMarquee();
-        setPlaying(false);
-        fadeOutAndPause(audio, fadeRAF);
-      }
-    });
+      if (playback.requested()) playback.stop(true);
+      else playback.start(() => {
+        if (!audio.hasAttribute('src') || audio.error) audio.src = src;
+      }, () => fadeIn(audio, 1, fadeRAF));
+    }, options);
 
-    audio.addEventListener('pause', () => {
-      setPlaying(false);
-      stopMarquee();
-    });
     audio.addEventListener('ended', () => {
-      setPlaying(false);
-      stopMarquee();
+      if (!audio.ended || !playback.requested()) return;
+      playback.stop();
+      marqueeFromPos = 0;
       titleEl.style.transform = '';
       audio.currentTime = 0;
-      progressFill.style.width = '0%';
-      timeEl.textContent = `0:00 / ${formatTime(audio.duration)}`;
+      syncProgress(true);
       audio.volume = 1;
-    });
+    }, options);
 
     let marqueeRAF = null;
     let marqueeRunning = false;
@@ -214,44 +214,70 @@ window.pageReady(() => {
       titleWrapper.addEventListener('mouseenter', () => {
         marqueePaused = true;
         marqueePauseStart = performance.now();
-      });
+      }, options);
       titleWrapper.addEventListener('mouseleave', () => {
         if (marqueePaused) {
           marqueePaused = false;
           marqueeStartTime += performance.now() - marqueePauseStart;
         }
-      });
+      }, options);
     }
 
-    audio.addEventListener('timeupdate', () => {
-      const cur = audio.currentTime;
-      const dur = audio.duration;
-      timeEl.textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
-      if ((!activeDrag || activeDrag.audio !== audio) && dur) {
-        progressFill.style.width = `${(cur / dur) * 100}%`;
+    const duration = () => audio.readyState >= 1 && Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+    const syncProgress = (updateFill = false) => {
+      const dur = duration();
+      const cur = dur ? Math.max(0, Math.min(audio.currentTime, dur)) : 0;
+      const time = `${formatTime(cur)} / ${dur ? formatTime(dur) : '--:--'}`;
+      timeEl.textContent = time;
+      progressContainer.setAttribute('aria-valuemax', String(dur));
+      progressContainer.setAttribute('aria-valuenow', String(Math.floor(cur)));
+      progressContainer.setAttribute('aria-valuetext', time);
+      progressContainer.setAttribute('aria-disabled', String(!dur));
+      if (updateFill || activeDrag?.audio !== audio) {
+        progressFill.style.width = `${dur ? cur / dur * 100 : 0}%`;
       }
-    });
-
-    audio.addEventListener('loadedmetadata', () => {
-      timeEl.textContent = `0:00 / ${formatTime(audio.duration)}`;
-    });
+    };
+    const seek = time => {
+      const dur = duration();
+      if (!dur || !Number.isFinite(time)) return;
+      audio.currentTime = Math.max(0, Math.min(time, dur));
+      syncProgress(true);
+    };
+    for (const type of ['loadedmetadata', 'durationchange', 'timeupdate', 'seeked', 'emptied']) {
+      audio.addEventListener(type, () => syncProgress(), options);
+    }
+    progressContainer.addEventListener('keydown', e => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      let time;
+      switch (e.key) {
+        case 'ArrowLeft': case 'ArrowDown': time = audio.currentTime - 5; break;
+        case 'ArrowRight': case 'ArrowUp': time = audio.currentTime + 5; break;
+        case 'Home': time = 0; break;
+        case 'End': time = duration(); break;
+        default: return;
+      }
+      if (!duration()) return;
+      e.preventDefault();
+      seek(time);
+    }, options);
 
     const onDragStart = (e) => {
       progressFill.style.transition = 'none';
-      activeDrag = { audio, progressFill, progressContainer };
-      if (audio.duration) {
-        const rect = progressContainer.getBoundingClientRect();
-        let percent = (getClientX(e) - rect.left) / rect.width;
-        percent = Math.max(0, Math.min(percent, 1));
-        audio.currentTime = percent * audio.duration;
-        progressFill.style.width = `${percent * 100}%`;
-      }
+      activeDrag = { audio, progressFill, progressContainer, seek };
+      onDragMove(e);
     };
 
-    progressContainer.addEventListener('mousedown', onDragStart);
+    progressContainer.addEventListener('mousedown', onDragStart, options);
     progressContainer.addEventListener('touchstart', (e) => {
       e.preventDefault();
       onDragStart(e);
-    }, { passive: false });
+    }, { passive: false, signal: pageSignal });
+    pageSignal?.addEventListener('abort', () => {
+      playback.stop();
+      if (audio.hasAttribute('src')) {
+        audio.removeAttribute('src');
+        audio.load();
+      }
+    }, { once: true });
   });
 });

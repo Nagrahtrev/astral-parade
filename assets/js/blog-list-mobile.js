@@ -17,6 +17,7 @@ window.pageReady(() => {
     const signal = lifecycle.signal;
     const main = frame.closest('.site-main');
     const mobile = window.matchMedia('(width < 48rem)');
+    const shortViewport = window.siteShortViewport;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const entries = Array.from(source.content.children);
     const desktopPageSize = Number(frame.dataset.blogPageSize);
@@ -29,6 +30,7 @@ window.pageReady(() => {
     const paused = new Set(document.body.classList.contains('mobile-menu-open') ? ['menu'] : []);
     let renderedSize = desktopPageSize;
     let renderedPage = Number(frame.dataset.blogServerPage) || 1;
+    let renderedMobile = mobile.matches;
     let anchorIndex = (renderedPage - 1) * desktopPageSize;
     let currentPage = 1;
     let displayedURL = new URL(pageURLs[renderedPage - 1] || pageURLs[0]);
@@ -40,6 +42,14 @@ window.pageReady(() => {
     let filterTrigger = null;
     let filterOperation = null;
     let articleScrollTop = 0;
+    let readingSnapshot = { top: 0, anchor: null };
+    let articleReading = null;
+
+    const mobileScrollOwner = () => shortViewport?.isMobile ? document.scrollingElement : viewport;
+    function captureReading() {
+        if (!shortViewport || !canInteract() || filterOperation) return;
+        readingSnapshot = shortViewport.captureReadingAnchor(viewport, filterKind ? filterOptions : list, shortViewport.active);
+    }
 
     const pageSize = () => mobile.matches ? Math.max(1, entries.length) : desktopPageSize;
     const totalPages = () => Math.max(1, Math.ceil(entries.length / pageSize()));
@@ -131,6 +141,7 @@ window.pageReady(() => {
         list.replaceChildren(...visible.map((entry) => entry.cloneNode(true)));
         renderedSize = pageSize();
         renderedPage = currentPage;
+        renderedMobile = mobile.matches;
         viewport.scrollTop = 0;
         if (mobile.matches) viewport.setAttribute('tabindex', '0');
         else if (originalTabIndex === null) viewport.removeAttribute('tabindex');
@@ -156,7 +167,10 @@ window.pageReady(() => {
         const path = displayedURL.pathname + displayedURL.search;
         if (!mobile.matches || disposed || signal.aborted || pageSignal?.aborted
             || window.location.pathname + window.location.search !== path) return;
-        const top = filterKind || filterOperation ? articleScrollTop : viewport.scrollTop;
+        const top = filterKind || filterOperation ? articleScrollTop : mobileScrollOwner().scrollTop;
+        const reading = filterKind || filterOperation ? articleReading : readingSnapshot;
+        const anchor = reading?.anchor && list.contains(reading.anchor.element)
+            ? { index: Array.from(list.children).indexOf(reading.anchor.element), offset: reading.anchor.relativeTop } : null;
         const entry = window.navigation?.currentEntry;
         const entryState = entry?.getState();
         const traversalScroll = entryState?.blogListScroll;
@@ -165,7 +179,7 @@ window.pageReady(() => {
             if (beforeTraversal) {
                 const latest = traversalScroll?.path === path ? traversalScroll : saved;
                 if (entry && (latest?.path !== path || latest.top !== top)) {
-                    window.navigation.updateCurrentEntry({ state: { ...entryState, blogListScroll: { path, top } } });
+                    window.navigation.updateCurrentEntry({ state: { ...entryState, blogListScroll: { path, top, anchor } } });
                 }
                 return;
             }
@@ -173,7 +187,7 @@ window.pageReady(() => {
                 && (traversalScroll?.path !== path || traversalScroll.top === top)) return;
             history.replaceState({
                 ...(history.state || {}),
-                blogListScroll: { path, top }
+                blogListScroll: { path, top, anchor }
             }, '', window.location.href);
         } catch (error) {
             console.warn('Blog 滚动位置保存失败:', error);
@@ -185,9 +199,14 @@ window.pageReady(() => {
         const traversalScroll = window.navigation?.currentEntry?.getState()?.blogListScroll;
         const saved = traversalScroll?.path === path ? traversalScroll : history.state?.blogListScroll;
         if (saved?.path === path && Number.isFinite(saved.top) && saved.top >= 0) {
-            viewport.scrollTop = saved.top;
+            mobileScrollOwner().scrollTo({ top: saved.top, behavior: 'instant' });
+            const element = saved.anchor && list.children[saved.anchor.index];
+            if (element && shortViewport) shortViewport.restoreReadingAnchor(viewport, {
+                top: saved.top, anchor: { element, relativeTop: saved.anchor.offset }
+            }, shortViewport.isMobile);
         }
-        articleScrollTop = viewport.scrollTop;
+        articleScrollTop = mobileScrollOwner().scrollTop;
+        captureReading();
     }
 
     function navigate(url, mode) {
@@ -236,8 +255,15 @@ window.pageReady(() => {
         content.inert = !!filterKind;
         panel.hidden = !filterKind;
         panel.inert = !filterKind;
-        if (!filterKind) viewport.scrollTop = articleScrollTop;
-        else if (resetScroll || changed || wasHidden) viewport.scrollTop = 0;
+        if (!filterKind) {
+            mobileScrollOwner().scrollTo({ top: articleScrollTop, behavior: 'instant' });
+            if (articleReading && shortViewport) shortViewport.restoreReadingAnchor(viewport, articleReading, shortViewport.isMobile);
+            readingSnapshot = articleReading || { top: articleScrollTop, anchor: null };
+        } else if (resetScroll || changed || wasHidden) {
+            if (shortViewport?.isMobile) shortViewport.resetScroll();
+            else viewport.scrollTop = 0;
+            readingSnapshot = { top: 0, anchor: null };
+        }
         syncFilterControls();
     }
 
@@ -303,7 +329,11 @@ window.pageReady(() => {
         if (!mobile.matches || !canInteract()) return;
         cancelFilterTransition();
         const outgoing = filterKind ? panel : content;
-        if (!filterKind) articleScrollTop = viewport.scrollTop;
+        if (!filterKind) {
+            captureReading();
+            articleScrollTop = mobileScrollOwner().scrollTop;
+            articleReading = readingSnapshot;
+        }
         filterKind = kind === filterKind ? null : kind;
         if (button) filterTrigger = button;
         const op = { controller: new AbortController(), styles: new Map() };
@@ -368,13 +398,29 @@ window.pageReady(() => {
     let wheelBurst = null;
 
     viewport.addEventListener('scroll', () => {
+        if (!shortViewport?.isMobile) captureReading();
         if (!mobile.matches || !canInteract() || filterKind || filterOperation) return;
         clearTimeout(scrollTimer);
         scrollTimer = setTimeout(saveMobileScroll, 150);
     }, { passive: true, signal });
 
+    window.addEventListener('scroll', () => {
+        if (!shortViewport?.active) return;
+        captureReading();
+        if (!mobile.matches || !canInteract() || filterKind || filterOperation) return;
+        clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(saveMobileScroll, 150);
+    }, { passive: true, signal });
+    shortViewport?.onChange(() => {
+        if (!mobile.matches || renderedMobile !== mobile.matches) return;
+        const snapshot = readingSnapshot;
+        cancelFilterTransition();
+        shortViewport.restoreReadingAnchor(viewport, snapshot, shortViewport.isMobile);
+        captureReading();
+    }, signal);
+
     pager.addEventListener('wheel', (event) => {
-        if (mobile.matches || !canInteract() || filterKind || filterOperation) return;
+        if (mobile.matches || shortViewport?.isDesktop || !canInteract() || filterKind || filterOperation) return;
         if (event.defaultPrevented || !event.cancelable
             || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
             || window.getSelection?.()?.isCollapsed === false) return;
@@ -408,16 +454,27 @@ window.pageReady(() => {
         wheelBurst = null;
         clearTimeout(scrollTimer);
         if (paused.size) { layoutPending = true; return; }
+        const snapshot = filterKind ? articleReading : readingSnapshot;
+        const first = snapshot?.anchor ? Array.from(list.children).indexOf(snapshot.anchor.element) : -1;
+        const readingIndex = first < 0 ? -1 : (renderedPage - 1) * renderedSize + first;
         resetFilter();
         if (!mobile.matches && renderedSize !== desktopPageSize) {
-            const top = viewport.getBoundingClientRect().top;
+            const top = shortViewport?.active ? 0 : viewport.getBoundingClientRect().top;
             const firstVisible = Array.from(list.children).findIndex(entry => entry.getBoundingClientRect().bottom > top);
             if (firstVisible >= 0) anchorIndex = firstVisible;
         }
+        if (readingIndex >= 0) anchorIndex = readingIndex;
         currentPage = boundedPage(Math.floor(anchorIndex / pageSize()) + 1);
         renderPage();
         if (mobile.matches) restoreMobileScroll();
         else replaceLocation(urlForPage(currentPage));
+        const element = readingIndex >= 0 && list.children[readingIndex - (currentPage - 1) * pageSize()];
+        if (element && snapshot?.top > 0 && shortViewport) {
+            shortViewport.restoreReadingAnchor(viewport, {
+                top: snapshot.top, anchor: { element, relativeTop: snapshot.anchor.relativeTop }
+            }, shortViewport.active);
+            captureReading();
+        }
         layoutPending = false;
     }
 

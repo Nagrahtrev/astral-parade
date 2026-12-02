@@ -1,9 +1,12 @@
 window.pageReady(() => {
     if (document.documentElement.hasAttribute('data-legacy-reading')) return;
     const scroller = document.querySelector('[data-article-scroll]');
+    const articleContent = scroller?.querySelector('.article-content.prose');
     const tocLinks = document.querySelectorAll('.toc a[href^="#"]');
     const scrollBar = document.querySelector('[data-scrollbar]');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const shortViewport = window.siteShortViewport;
+    const isDocumentScroll = () => !!shortViewport?.active;
 
      
 
@@ -13,6 +16,14 @@ window.pageReady(() => {
     let animating = false;
     let stopped = false;
     let tocTarget = null;
+    let docTocTargetTop = null;
+    let tocReleaseTimer = null;
+    let readingSnapshot = { top: 0, anchor: null };
+
+    function captureReading() {
+        if (!scroller || !shortViewport) return;
+        readingSnapshot = shortViewport.captureReadingAnchor(scroller, articleContent, isDocumentScroll());
+    }
 
     function maxScroll() {
         return scroller ? scroller.scrollHeight - scroller.clientHeight : 0;
@@ -118,7 +129,7 @@ window.pageReady(() => {
 
     if (scroller) {
         scroller.addEventListener('wheel', (event) => {
-            if (event.ctrlKey || stopped) return;
+            if (event.ctrlKey || stopped || isDocumentScroll()) return;
             interruptTocScroll();
             if (reducedMotion.matches) return;
             event.preventDefault();
@@ -133,7 +144,44 @@ window.pageReady(() => {
                 current = scroller.scrollTop;
                 target = scroller.scrollTop;
             }
+            if (!isDocumentScroll()) captureReading();
         }, { passive: true, signal: pageSignal });
+
+        window.addEventListener('scroll', () => {
+            if (!isDocumentScroll()) return;
+            captureReading();
+            if (tocTarget && docTocTargetTop !== null && Math.abs(window.scrollY - docTocTargetTop) <= 2) {
+                releaseTocTarget();
+                return;
+            }
+            updateActiveToc();
+        }, { passive: true, signal: pageSignal });
+
+        window.addEventListener('scrollend', () => {
+            if (isDocumentScroll() && tocTarget) releaseTocTarget();
+        }, { passive: true, signal: pageSignal });
+
+        window.addEventListener('wheel', () => {
+            if (isDocumentScroll() && tocTarget) releaseTocTarget();
+        }, { passive: true, signal: pageSignal });
+
+        window.addEventListener('touchmove', () => {
+            if (isDocumentScroll() && tocTarget) releaseTocTarget();
+        }, { passive: true, signal: pageSignal });
+
+        shortViewport?.onChange(() => {
+            const toDocument = isDocumentScroll();
+            if (rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+            }
+            animating = false;
+            releaseTocTarget();
+            shortViewport.restoreReadingAnchor(scroller, readingSnapshot, toDocument);
+            current = target = scroller.scrollTop;
+            captureReading();
+            updateActiveToc();
+        }, pageSignal);
     }
 
      
@@ -162,19 +210,28 @@ window.pageReady(() => {
     }
 
     function releaseTocTarget() {
+        clearTimeout(tocReleaseTimer);
+        tocReleaseTimer = null;
+        docTocTargetTop = null;
         if (!tocTarget) return;
         tocTarget = null;
         if (!pageSignal?.aborted) updateActiveToc();
     }
 
     function interruptTocScroll() {
-        if (tocTarget) scrollTo(scroller.scrollTop, { immediate: true });
+        if (!tocTarget) return;
+        if (isDocumentScroll()) {
+            window.scrollTo({ top: window.scrollY, left: window.scrollX, behavior: 'instant' });
+            releaseTocTarget();
+            return;
+        }
+        scrollTo(scroller.scrollTop, { immediate: true });
     }
 
     function updateActiveToc() {
         if (tocTarget || !scroller || headings.length === 0) return;
 
-        const scrollerTop = scroller.getBoundingClientRect().top;
+        const scrollerTop = isDocumentScroll() ? 0 : scroller.getBoundingClientRect().top;
         let currentHeading = headings[0];
 
         headings.forEach((heading) => {
@@ -192,7 +249,7 @@ window.pageReady(() => {
         document.addEventListener('keydown', event => {
             if (!tocTarget || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
             const element = event.target;
-            if (!scroller.contains(element) && !element.closest?.('.toc')) return;
+            if (!isDocumentScroll() && !scroller.contains(element) && !element.closest?.('.toc')) return;
             if (element.isContentEditable || element.closest?.('input, textarea, select')) return;
             if (event.key === ' ' && element.closest?.('button, [role="button"]')) return;
             if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) interruptTocScroll();
@@ -207,14 +264,27 @@ window.pageReady(() => {
 
             event.preventDefault();
 
-            if (scroller) {
+            if (scroller && !isDocumentScroll()) {
                 const top = scroller.scrollTop
                     + targetNode.getBoundingClientRect().top
                     - scroller.getBoundingClientRect().top
                     - 24;
                 scrollTo(top, { tocTarget: targetNode });
             } else {
-                window.scrollTo({ top: targetNode.offsetTop - 24, behavior: 'smooth' });
+                const max = Math.max(0, (document.scrollingElement?.scrollHeight || 0) - window.innerHeight);
+                const top = Math.max(0, Math.min(max, window.scrollY + targetNode.getBoundingClientRect().top - 24));
+                if (stopped || reducedMotion.matches) {
+                    releaseTocTarget();
+                    window.scrollTo({ top, behavior: 'instant' });
+                    updateActiveToc();
+                } else {
+                    tocTarget = targetNode;
+                    docTocTargetTop = top;
+                    highlightToc(tocTarget);
+                    clearTimeout(tocReleaseTimer);
+                    tocReleaseTimer = setTimeout(releaseTocTarget, 1200);
+                    window.scrollTo({ top, behavior: 'smooth' });
+                }
             }
 
         }, { signal: pageSignal });

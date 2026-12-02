@@ -5,11 +5,12 @@
 {{ $hasTracks := false }}{{ if and $isRelease $tracks }}{{ $hasTracks = true }}{{ end }}
 {{ $hasNotes := false }}{{ if .Content }}{{ $hasNotes = true }}{{ end }}
 {{ $hasCredits := false }}{{ if $credits }}{{ $hasCredits = true }}{{ end }}
+{{ $trackPageSize := 16 }}
 {{ $creditPageSize := 15 }}{{ if and (not $isRelease) $hasCredits }}{{ $creditPageSize = len $credits }}{{ end }}
 {{ $streamingLinks := partial "shared/streaming-links.html" ($links | default dict) }}
 {{ $hasLinks := ne (strings.TrimSpace (printf "%s" $streamingLinks)) "" }}
 {{ $pageCount := 1 }}
-{{ if $hasTracks }}{{ $pageCount = add $pageCount (int (math.Ceil (div (float (len $tracks)) 15))) }}{{ end }}
+{{ if $hasTracks }}{{ $pageCount = add $pageCount (int (math.Ceil (div (float (len $tracks)) $trackPageSize))) }}{{ end }}
 {{ if $hasCredits }}{{ $pageCount = add $pageCount (int (math.Ceil (div (float (len $credits)) $creditPageSize))) }}{{ end }}
 {{ if $hasLinks }}{{ $pageCount = add $pageCount 1 }}{{ end }}
 
@@ -48,10 +49,6 @@
               <span data-single-wipe-text>{{ .Date.Format "2006.01.02" }}</span>
             </div>
           {{ end }}
-          {{/*  <div data-transition-row class="meta-label mt-[16px] flex flex-wrap justify-center gap-x-4 gap-y-1.5">
-            {{ with .Params.label }}<span>{{ . }}</span>{{ end }}
-            <span>{{ .Date.Format "2006.01.02" }}</span>
-          </div>  */}}
         {{ end }}
 
       </div>
@@ -60,16 +57,24 @@
       </section>
 
       {{ if $hasTracks }}
-        {{ range $pageIndex := seq (int (math.Ceil (div (float (len $tracks)) 15))) }}
-          {{ $start := mul (sub $pageIndex 1) 15 }}
+        {{ range $pageIndex := seq (int (math.Ceil (div (float (len $tracks)) $trackPageSize))) }}
+          {{ $start := mul (sub $pageIndex 1) $trackPageSize }}
+          {{ $pageTracks := first $trackPageSize (after $start $tracks) }}
+          {{ $pageTrackCount := len $pageTracks }}
+          {{ $isTwoCol := gt $pageTrackCount 8 }}
+          {{ $rowCount := $pageTrackCount }}
+          {{ if $isTwoCol }}{{ $rowCount = int (math.Ceil (div (float $pageTrackCount) 2)) }}{{ end }}
           <section data-single-desktop-slide="tracks" data-transition-motion="fade" class="single-desktop-slide" tabindex="0" aria-label="Tracklist {{ $pageIndex }}" hidden>
-            <div data-single-desktop-entries class="m-auto w-max min-w-[min(22rem,100%)] max-w-[min(40rem,100%)] flex-none py-4">
+            <div data-single-desktop-entries{{ if $isTwoCol }} data-tracklist-columns="2" data-tracklist-rows="{{ $rowCount }}"{{ end }} class="m-auto w-max min-w-[min(22rem,100%)] max-w-[min(40rem,100%)] flex-none py-4">
               {{/*  <span data-transition-row class="meta-label mb-5 block">Tracklist</span>  */}}
-              {{ range $index, $track := first 15 (after $start $tracks) }}
+              {{ range $index, $track := $pageTracks }}
+                {{ $trackNumber := add (add $start $index) 1 }}
+                {{ $rowInCol := mod $index $rowCount }}
+                {{ $isEvenRow := eq (mod $rowInCol 2) 1 }}
                 {{ $trackTitle := $track }}{{ $audioUrl := "" }}
                 {{ if reflect.IsMap $track }}{{ $trackTitle = $track.title }}{{ $audioUrl = $track.audio }}{{ end }}
-                <div data-transition-row class="track-row{{ if $audioUrl }} track-play-btn{{ end }}" data-audio="{{ $audioUrl }}" data-title="{{ $trackTitle }}">
-                  <span data-single-wipe-element class="track-number" aria-label="Track {{ add (add $start $index) 1 }}">{{ partial "shared/roman-svg.html" (add (add $start $index) 1) }}</span>
+                <div data-transition-row class="track-row{{ if $audioUrl }} track-play-btn{{ end }}"{{ if $isEvenRow }} data-track-indent{{ end }} data-audio="{{ $audioUrl }}" data-title="{{ $trackTitle }}">
+                  <span data-single-wipe-element class="track-number" aria-label="Track {{ $trackNumber }}">{{ partial "shared/roman-svg.html" $trackNumber }}</span>
                   <span data-single-wipe-text class="track-title">{{ $trackTitle }}</span>
                 </div>
               {{ end }}
@@ -82,17 +87,16 @@
         {{ range $pageIndex := seq (int (math.Ceil (div (float (len $credits)) $creditPageSize))) }}
           {{ $start := mul (sub $pageIndex 1) $creditPageSize }}
           <section data-single-desktop-slide="credits" data-transition-motion="fade" class="single-desktop-slide" tabindex="0" aria-label="Credits {{ $pageIndex }}" hidden>
-            <div data-single-desktop-entries class="m-auto w-max min-w-[min(22rem,100%)] max-w-[min(40rem,100%)] flex-none py-4">
-              {{/*  <span data-transition-row class="meta-label mb-5 block">Credits</span>  */}}
-              {{ if not $isRelease }}
-              {{/*  <span data-transition-row class="meta-label mb-[0.45rem] inline-block select-none">Credits</span>  */}}
-              {{ end }}
-              {{ range first $creditPageSize (after $start $credits) }}
-                <div data-transition-row class="credit-row">
-                  <span data-single-wipe-text class="credit-role select-none">{{ .role }}</span>
-                  <span data-single-wipe-text class="credit-name">{{ partial "shared/brand-text.html" .name }}</span>
-                </div>
-              {{ end }}
+            <div class="m-auto w-full flex-none py-4">
+              {{/*  <span data-transition-row data-single-wipe-text data-single-desktop-credits-label class="meta-label mb-5 block text-center select-none">Credits</span>  */}}
+              <div data-single-desktop-entries class="mx-auto w-max min-w-[min(22rem,100%)] max-w-[min(40rem,100%)]">
+                {{ range first $creditPageSize (after $start $credits) }}
+                  <div data-transition-row class="credit-row">
+                    <span data-single-wipe-text class="credit-role select-none">{{ .role }}</span>
+                    <span data-single-wipe-text class="credit-name">{{ partial "shared/brand-text.html" .name }}</span>
+                  </div>
+                {{ end }}
+              </div>
             </div>
           </section>
         {{ end }}
@@ -101,8 +105,11 @@
       {{ if $hasLinks }}
         <section data-single-desktop-slide="listen" data-transition-motion="fade" class="single-desktop-slide" tabindex="0" aria-label="Listen" hidden>
           <div class="m-auto w-full max-w-[40ch] flex-none py-4 text-center select-none">
-            <span data-transition-row data-single-wipe-text class="meta-label mb-5 block">Listen</span>
+            {{/*  <span data-transition-row data-single-wipe-text class="meta-label mb-5 block">Listen</span>  */}}
             <div data-single-desktop-listen data-single-wipe-prose>{{ $streamingLinks }}</div>
+            <template data-legacy-listen-source>
+              <div data-legacy-listen>{{ partial "shared/streaming-links.html" (dict "links" ($links | default dict) "icons" true) }}</div>
+            </template>
           </div>
         </section>
       {{ end }}
@@ -113,7 +120,7 @@
 
     {{ if $hasNotes }}
       <div data-single-note data-reader-scroll class="optical-center disco-view min-h-0 flex-1 flex-col overflow-y-auto" data-disco-view="notes">
-        <div class="mx-auto my-auto w-full max-w-[58ch] py-[27px]">
+        <div class="mx-auto my-auto w-full max-w-[50ch] py-[27px]">
 
           <div class="text-center">
             <span data-transition-row data-single-wipe-text class="meta-label inline-block">Artist Note</span>

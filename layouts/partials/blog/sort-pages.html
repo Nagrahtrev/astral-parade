@@ -1,0 +1,17 @@
+{{- $ranked := slice -}}
+{{- range . -}}
+  {{- $base := "" -}}
+  {{- with .File }}{{ $base = .BaseFileName }}{{ end -}}
+  {{- $num := 0 -}}
+  {{- with findRE `\d+` $base 1 -}}
+    {{- $digits := strings.TrimLeft "0" (index . 0) -}}
+    {{- if $digits }}{{ $num = int $digits }}{{ end -}}
+  {{- end -}}
+  {{- $sortKey := printf "%s|%010d|%s" (.Date.UTC.Format "2006-01-02T15:04:05Z") $num $base -}}
+  {{- $ranked = $ranked | append (dict "key" $sortKey "page" .) -}}
+{{- end -}}
+{{- $pages := slice -}}
+{{- range sort $ranked "key" "desc" -}}
+  {{- $pages = $pages | append .page -}}
+{{- end -}}
+{{- return $pages -}}

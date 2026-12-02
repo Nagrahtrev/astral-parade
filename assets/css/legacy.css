@@ -54,7 +54,7 @@
 [data-legacy-reading] [data-disco-view-toggle],
 [data-legacy-reading] [data-blog-list-content] > article,
 [data-legacy-reading] [data-blog-footer],
-[data-legacy-reading] [data-blog-single-frame] > [data-reader-scroll],
+[data-legacy-reading] [data-blog-reader-region] > [data-reader-scroll],
 [data-legacy-reading] [data-blog-single-frame] [data-blog-article-tags],
 [data-legacy-reading] [data-blog-single-frame] > footer[data-layout-controls],
 [data-legacy-reading] [data-scrollbar],
@@ -193,6 +193,7 @@
    Discography Single
    ============================================================ */
 
+[data-legacy-reading] [data-single-desktop-credits-label],
 [data-legacy-reading] [data-single-desktop-listen],
 [data-legacy-reading] [data-single-note] > div > div:not([data-disco-note-content]) > h2 {
   display: none;
@@ -219,7 +220,7 @@
   text-align: center;
 }
 
-[data-legacy-reading] [data-single-desktop-slide="listen"] [data-single-mobile-listen] {
+[data-legacy-reading] [data-single-desktop-slide="listen"] [data-legacy-listen] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -227,7 +228,7 @@
   gap: 0.25rem 0.1rem;
 }
 
-[data-legacy-reading] [data-single-desktop-slide="listen"] [data-single-mobile-listen] a {
+[data-legacy-reading] [data-single-desktop-slide="listen"] [data-legacy-listen] a {
   display: inline-flex;
   width: 40px;
   height: 44px;
@@ -235,16 +236,47 @@
   justify-content: center;
   color: var(--meta);
   text-decoration: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
-[data-legacy-reading] [data-single-desktop-slide="listen"] [data-single-mobile-listen] svg {
+[data-legacy-reading] [data-single-desktop-slide="listen"] [data-legacy-listen] a:focus-visible {
+  outline-offset: -4px;
+}
+
+[data-legacy-reading] [data-single-desktop-slide="listen"] [data-legacy-listen] svg {
   display: block;
   width: 19px;
   height: 19px;
   flex: none;
 }
 
-[data-legacy-reading] [data-single-desktop-slide="listen"] [data-single-mobile-listen] .meta-label {
+[data-legacy-reading] [data-single-desktop-slide="listen"] [data-legacy-listen] [data-listen-platform="apple_music"] svg {
+  transform: translateY(-0.5px) scale(1.04);
+}
+
+[data-legacy-reading] [data-single-desktop-slide="listen"] [data-legacy-listen] [data-listen-platform="netease"] svg {
+  transform: scale(1.04);
+}
+
+[data-legacy-reading] [data-single-desktop-slide="listen"] [data-legacy-listen] [data-listen-platform="soundcloud"] svg {
+  transform: scale(1.16);
+  stroke-width: 1.1;
+}
+
+[data-legacy-reading] [data-single-desktop-slide="listen"] [data-legacy-listen] [data-listen-platform="youtube"] svg {
+  transform: scale(0.92);
+}
+
+[data-legacy-reading] [data-single-desktop-slide="listen"] [data-legacy-listen] [data-listen-platform="bilibili"] svg {
+  transform: translateY(-0.5px) scale(0.98);
+}
+
+[data-legacy-reading] [data-single-desktop-slide="listen"] [data-legacy-listen] [data-listen-platform="bandcamp"] svg {
+  transform: scale(1.03);
+}
+
+[data-legacy-reading] [data-single-desktop-slide="listen"] [data-legacy-listen] .meta-label {
   color: currentColor;
 }
 

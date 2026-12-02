@@ -43,108 +43,478 @@
 
 <script>
   (function () {
-    var fallbackTest = false;
-    var loading = false;
-    var pending = false;
+    var libraryPromise = null;
+    var mermaidInitialized = false;
+    var currentToken = 0;
+    var renderSeq = 0;
+    var cleanupPage = null;
 
-    function settleMermaid(wrappers) {
-      wrappers.forEach(function (wrapper) {
-        wrapper.setAttribute('data-mermaid-settled', '');
+    var FALLBACK_MESSAGES = {
+      'load-library-onerror': {
+        zh: 'Mermaid 图表资源加载失败，请检查网络连接或稍后重试。',
+        en: 'Unable to load Mermaid resources. Check your connection or try again later.'
+      },
+      'unsupported-browser': {
+        zh: '当前浏览器环境不支持渲染此 Mermaid 图表。',
+        en: 'This browser environment does not support this Mermaid diagram.'
+      },
+      'render-failed': {
+        zh: 'Mermaid 图表渲染失败，请稍后重试。',
+        en: 'Mermaid diagram rendering failed. Please try again later.'
+      }
+    };
+
+    function isChinesePage(wrapper) {
+      var lang = '';
+      if (wrapper && typeof wrapper.closest === 'function') {
+        var scoped = wrapper.closest('[lang]');
+        if (scoped) lang = scoped.getAttribute('lang') || '';
+      }
+      if (!lang && document.documentElement) {
+        lang = document.documentElement.lang || document.documentElement.getAttribute('lang') || '';
+      }
+      if (!lang && window.siteLanguage && typeof window.siteLanguage.get === 'function') {
+        lang = window.siteLanguage.get();
+      }
+      return String(lang).toLowerCase().indexOf('zh') === 0;
+    }
+
+    function hasMermaidSupport() {
+      if (typeof Promise !== 'function'
+        || typeof Map !== 'function'
+        || typeof Set !== 'function'
+        || typeof Symbol !== 'function'
+        || typeof Object.assign !== 'function'
+        || typeof DOMParser !== 'function'
+        || typeof document.createElementNS !== 'function') {
+        return false;
+      }
+      try {
+        var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        return !!(svg && typeof svg.createSVGRect === 'function');
+      } catch (error) {
+        return false;
+      }
+    }
+
+    function getFallbackMessage(stage, wrapper) {
+      var key = stage === 'load-library-onerror' || stage === 'unsupported-browser' ? stage : 'render-failed';
+      return FALLBACK_MESSAGES[key][isChinesePage(wrapper) ? 'zh' : 'en'];
+    }
+
+    function ensureMermaidInitialized() {
+      if (mermaidInitialized || !window.mermaid) return;
+      window.mermaid.initialize({ startOnLoad: false, theme: 'default' });
+      mermaidInitialized = true;
+    }
+
+    function loadLibrary() {
+      if (window.mermaid) {
+        ensureMermaidInitialized();
+        return Promise.resolve(window.mermaid);
+      }
+      if (libraryPromise) return libraryPromise;
+
+      libraryPromise = new Promise(function (resolve, reject) {
+        var script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/mermaid@11.16.1/dist/mermaid.min.js';
+        script.integrity = 'sha384-aBQXj4hK6Jm05i7aQAsUV3bLdSUrHX1BGYfMB0166TtWt/RRaw+h0Eelme9OCOvy';
+        script.crossOrigin = 'anonymous';
+
+        script.onload = function () {
+          if (!window.mermaid) {
+            libraryPromise = null;
+            reject(new Error('load-library: window.mermaid missing after onload'));
+            return;
+          }
+          try {
+            ensureMermaidInitialized();
+            resolve(window.mermaid);
+          } catch (error) {
+            libraryPromise = null;
+            if (error && typeof error === 'object') error._mermaidStage = 'mermaid-initialize';
+            reject(error);
+          }
+        };
+
+        script.onerror = function (error) {
+          libraryPromise = null;
+          if (script.parentNode) script.parentNode.removeChild(script);
+          var err = new Error('script.onerror (' + (error && error.type ? error.type : 'load-failed') + '): ' + script.src);
+          err._mermaidStage = 'load-library-onerror';
+          reject(err);
+        };
+
+        document.body.appendChild(script);
       });
+
+      return libraryPromise;
+    }
+
+    function settleMermaid(wrapper) {
+      wrapper.removeAttribute('data-mermaid-pending');
+      wrapper.removeAttribute('data-mermaid-loading');
+      wrapper.setAttribute('data-mermaid-settled', '');
       document.dispatchEvent(new Event('site:mermaid-settled'));
     }
 
-    function fallbackNow(wrappers) {
-      wrappers.forEach(function (wrapper) {
-        var fallback = wrapper.querySelector('.mermaid-fallback-js');
-        if (fallback) {
-          wrapper.innerHTML = fallback.outerHTML;
-          var element = wrapper.firstElementChild;
-          if (element) element.classList.remove('mermaid-fallback-js');
+    function fallbackNow(wrapper, stage) {
+      var fallback = wrapper.querySelector('.mermaid-fallback-js');
+      if (fallback) {
+        wrapper.innerHTML = fallback.outerHTML;
+        var element = wrapper.firstElementChild;
+        if (element) {
+          element.classList.remove('mermaid-fallback-js');
+          var text = element.querySelector('.mermaid-fallback-text');
+          if (text) text.textContent = getFallbackMessage(stage, wrapper);
         }
-      });
-      settleMermaid(wrappers);
-    }
-
-    function prepareNodes(elements) {
-      var isMobile = window.matchMedia('(width < 48rem)').matches;
-      if (!isMobile) return;
-
-      elements.forEach(function (element) {
-        var text = element.textContent || '';
-        if (text.includes('%% responsive')) {
-          element.textContent = text
-            .replace(/flowchart\s+LR/, 'flowchart TD')
-            .replace(/graph\s+LR/, 'graph TD');
-        }
-      });
-    }
-
-    async function render(elements, wrappers) {
-      try {
-        mermaid.initialize({ startOnLoad: false, theme: 'default' });
-        prepareNodes(elements);
-        await mermaid.run({ nodes: elements });
-      } catch (e) {
-        fallbackNow(wrappers);
-        return;
       }
-      elements.forEach(function (element) {
-        if (element.isConnected && element.querySelector('svg')) {
-          window.createReaderScrollbar(element, { axis: 'x', nativeWheel: true });
+      settleMermaid(wrapper);
+    }
+
+    function readDiagramSource(element) {
+      var source = typeof element.innerHTML === 'string' && element.innerHTML !== ''
+        ? element.innerHTML
+        : (element.textContent || '');
+      if (source.indexOf('&') !== -1 && typeof document.createElement === 'function') {
+        var decoder = document.createElement('textarea');
+        decoder.innerHTML = source;
+        if (typeof decoder.value === 'string' && decoder.value !== '') {
+          source = decoder.value;
         }
-      });
-      settleMermaid(wrappers);
+      }
+      source = source.trim();
+      var isMobile = typeof window.matchMedia === 'function' && window.matchMedia('(width < 48rem)').matches;
+      if (isMobile && source.indexOf('%% responsive') !== -1) {
+        source = source
+          .replace(/flowchart\s+LR/, 'flowchart TD')
+          .replace(/graph\s+LR/, 'graph TD');
+      }
+      return source;
+    }
+
+    function cleanupRenderArtifact(renderId) {
+      if (!renderId || typeof document.getElementById !== 'function') return;
+      var stray = document.getElementById('d' + renderId);
+      if (stray && stray.parentNode) stray.parentNode.removeChild(stray);
     }
 
     function initMermaid() {
-      var elements = document.querySelectorAll('.mermaid');
-      if (!elements.length) return;
+      if (cleanupPage) {
+        cleanupPage();
+        cleanupPage = null;
+      }
 
-      var wrappers = [];
-      elements.forEach(function (element) {
-        var wrapper = element.closest('.mermaid-wrapper');
-        if (wrapper) wrappers.push(wrapper);
+      var token = ++currentToken;
+      var wrappers = Array.prototype.filter.call(
+        document.querySelectorAll('.mermaid-wrapper'),
+        function (wrapper) {
+          return !wrapper.hasAttribute('data-mermaid-settled') && !!wrapper.querySelector('.mermaid');
+        }
+      );
+      if (!wrappers.length) return;
+
+      var isLegacy = document.documentElement.hasAttribute('data-legacy-reading');
+      var scroller = document.querySelector('[data-article-scroll]');
+      var main = document.querySelector('.site-main');
+      var pageSignal = window.__pageAbort && window.__pageAbort.signal;
+      var localCtrl = typeof AbortController === 'function' ? new AbortController() : null;
+      var observer = null;
+      var queue = [];
+      var queued = typeof WeakSet === 'function' ? new WeakSet() : null;
+      var queuedList = [];
+      var rendered = typeof WeakMap === 'function' ? new WeakMap() : null;
+      var renderedPairs = [];
+      var remaining = wrappers.slice();
+      var rendering = false;
+      var wipePaused = false;
+      var menuPaused = false;
+      var routePaused = false;
+      var disposed = false;
+
+      wrappers.forEach(function (wrapper) {
+        wrapper.setAttribute('data-mermaid-pending', '');
       });
 
-      if (fallbackTest) {
-        var mode = (location.search.match(/[?&]mfallback=(true|false)\b/) || [])[1];
-        if (mode === 'true') { fallbackNow(wrappers); return; }
-        if (mode === 'false') { return; }
+      function isQueued(wrapper) {
+        return queued ? queued.has(wrapper) : queuedList.indexOf(wrapper) !== -1;
       }
 
-      if (window.mermaid) {
-        render(elements, wrappers);
-        return;
+      function markQueued(wrapper) {
+        if (queued) queued.add(wrapper);
+        else queuedList.push(wrapper);
       }
 
-      if (loading) {
-        pending = true;
-        return;
-      }
-      loading = true;
-
-      var script = document.createElement('script');
-      script.src = 'https://cdn.jsdelivr.net/npm/mermaid@11.16.1/dist/mermaid.min.js';
-      script.integrity = 'sha384-aBQXj4hK6Jm05i7aQAsUV3bLdSUrHX1BGYfMB0166TtWt/RRaw+h0Eelme9OCOvy';
-      script.crossOrigin = 'anonymous';
-
-      script.onload = function () {
-        loading = false;
-        render(elements, wrappers);
-
-        if (pending) {
-          pending = false;
-          initMermaid();
+      function getRendered(wrapper) {
+        if (rendered) return rendered.get(wrapper) || null;
+        for (var i = 0; i < renderedPairs.length; i++) {
+          if (renderedPairs[i].wrapper === wrapper) return renderedPairs[i].result;
         }
-      };
+        return null;
+      }
 
-      script.onerror = function () {
-        loading = false;
-        fallbackNow(wrappers);
-      };
+      function setRendered(wrapper, result) {
+        if (rendered) {
+          rendered.set(wrapper, result);
+          return;
+        }
+        for (var i = 0; i < renderedPairs.length; i++) {
+          if (renderedPairs[i].wrapper === wrapper) {
+            renderedPairs[i].result = result;
+            return;
+          }
+        }
+        renderedPairs.push({ wrapper: wrapper, result: result });
+      }
 
-      document.body.appendChild(script);
+      function clearRendered(wrapper) {
+        if (rendered) {
+          rendered.delete(wrapper);
+          return;
+        }
+        for (var i = renderedPairs.length - 1; i >= 0; i--) {
+          if (renderedPairs[i].wrapper === wrapper) renderedPairs.splice(i, 1);
+        }
+      }
+
+      function isActive() {
+        return !disposed && token === currentToken && (!pageSignal || !pageSignal.aborted);
+      }
+
+      function isWipeBusy() {
+        var body = document.body;
+        if (!body || isLegacy) return false;
+        return body.classList.contains('page-loading')
+          || body.classList.contains('page-leaving')
+          || body.hasAttribute('data-document-entry')
+          || body.classList.contains('mobile-menu-open')
+          || wipePaused
+          || menuPaused
+          || routePaused;
+      }
+
+      function activeRoot() {
+        if (isLegacy || !scroller) return null;
+        if (window.siteShortViewport && window.siteShortViewport.active) return null;
+        return scroller;
+      }
+
+      function compensateScroll(wrapper, beforeHeight) {
+        var afterRect = wrapper.getBoundingClientRect();
+        var delta = afterRect.height - beforeHeight;
+        if (Math.abs(delta) <= 1) return;
+        var root = activeRoot();
+        var edgeTop = root ? root.getBoundingClientRect().top : 0;
+        if (afterRect.top >= edgeTop) return;
+        if (root) {
+          root.scrollTop += delta;
+        } else if (typeof window.scrollBy === 'function') {
+          window.scrollBy(0, delta);
+        }
+      }
+
+      function commitRendered(wrapper, element, result) {
+        var beforeHeight = wrapper.getBoundingClientRect().height;
+        element.innerHTML = result.svg;
+        element.setAttribute('data-processed', 'true');
+        if (typeof result.bindFunctions === 'function') {
+          result.bindFunctions(element);
+        }
+        compensateScroll(wrapper, beforeHeight);
+        if (typeof window.createReaderScrollbar === 'function' && element.isConnected && element.querySelector('svg')) {
+          window.createReaderScrollbar(element, { axis: 'x', nativeWheel: true });
+        }
+        settleMermaid(wrapper);
+      }
+
+      function syncQueueLoading() {
+        for (var i = 0; i < queue.length; i++) {
+          var item = queue[i];
+          if (item && item.isConnected && !item.hasAttribute('data-mermaid-settled')) {
+            item.setAttribute('data-mermaid-loading', '');
+          }
+        }
+      }
+
+      function renderNext() {
+        if (!isActive() || isWipeBusy()) return;
+        syncQueueLoading();
+        if (rendering || !queue.length) return;
+        var wrapper = queue.shift();
+        if (!wrapper || !wrapper.isConnected || wrapper.hasAttribute('data-mermaid-settled')) {
+          renderNext();
+          return;
+        }
+        var element = wrapper.querySelector('.mermaid');
+        if (!element || !element.isConnected) {
+          wrapper.removeAttribute('data-mermaid-loading');
+          renderNext();
+          return;
+        }
+
+        var cached = getRendered(wrapper);
+        if (cached) {
+          clearRendered(wrapper);
+          commitRendered(wrapper, element, cached);
+          renderNext();
+          return;
+        }
+
+        if (!hasMermaidSupport()) {
+          var unsupportedError = new Error('Missing required browser APIs for Mermaid rendering');
+          unsupportedError._mermaidStage = 'unsupported-browser';
+          if (typeof console !== 'undefined' && typeof console.error === 'function') {
+            console.error('[Mermaid] fallback triggered (unsupported-browser):', unsupportedError);
+          }
+          var unsupportedBeforeHeight = wrapper.getBoundingClientRect().height;
+          fallbackNow(wrapper, 'unsupported-browser');
+          compensateScroll(wrapper, unsupportedBeforeHeight);
+          renderNext();
+          return;
+        }
+
+        rendering = true;
+        wrapper.setAttribute('data-mermaid-loading', '');
+        var renderId = '';
+        var stage = 'load-library';
+
+        loadLibrary().then(function () {
+          if (!isActive() || !wrapper.isConnected) return;
+          if (!element.isConnected) {
+            if (!isWipeBusy()) wrapper.removeAttribute('data-mermaid-loading');
+            return;
+          }
+          if (isWipeBusy()) {
+            queue.unshift(wrapper);
+            return;
+          }
+
+          stage = 'read-source';
+          var source = readDiagramSource(element);
+          renderId = 'mermaid-lazy-' + (++renderSeq);
+
+          stage = 'mermaid-render';
+          return Promise.resolve(window.mermaid.render(renderId, source)).then(function (result) {
+            if (!isActive() || !wrapper.isConnected) return;
+            if (!element.isConnected) {
+              if (!isWipeBusy()) wrapper.removeAttribute('data-mermaid-loading');
+              return;
+            }
+            stage = 'validate-result';
+            if (!result || typeof result.svg !== 'string') {
+              throw new Error('Mermaid render returned empty SVG');
+            }
+            if (isWipeBusy()) {
+              setRendered(wrapper, result);
+              queue.unshift(wrapper);
+              return;
+            }
+            stage = 'commit-rendered';
+            commitRendered(wrapper, element, result);
+          });
+        }).catch(function (error) {
+          var failStage = (error && error._mermaidStage) || stage;
+          if (typeof console !== 'undefined' && typeof console.error === 'function') {
+            console.error('[Mermaid] fallback triggered (' + failStage + '):', error);
+          }
+          cleanupRenderArtifact(renderId);
+          if (!isActive() || !wrapper.isConnected) return;
+          if (isWipeBusy()) {
+            queue.unshift(wrapper);
+            return;
+          }
+          var beforeHeight = wrapper.getBoundingClientRect().height;
+          fallbackNow(wrapper, failStage);
+          compensateScroll(wrapper, beforeHeight);
+        }).then(function () {
+          rendering = false;
+          renderNext();
+        });
+      }
+
+      function enqueue(wrapper) {
+        if (!isActive() || isQueued(wrapper) || wrapper.hasAttribute('data-mermaid-settled')) return;
+        markQueued(wrapper);
+        var index = remaining.indexOf(wrapper);
+        if (index !== -1) remaining.splice(index, 1);
+        if (observer) observer.unobserve(wrapper);
+        queue.push(wrapper);
+        renderNext();
+      }
+
+      function disconnectObserver() {
+        if (observer) {
+          observer.disconnect();
+          observer = null;
+        }
+      }
+
+      function rebuildObserver() {
+        disconnectObserver();
+        if (!isActive() || !remaining.length) return;
+        if (typeof IntersectionObserver !== 'function') {
+          remaining.slice().forEach(enqueue);
+          return;
+        }
+        observer = new IntersectionObserver(function (entries) {
+          if (!isActive()) return;
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) enqueue(entry.target);
+          });
+        }, {
+          root: activeRoot(),
+          rootMargin: '0px',
+          threshold: 0
+        });
+        remaining.forEach(function (wrapper) {
+          if (wrapper.isConnected) observer.observe(wrapper);
+        });
+      }
+
+      function onEntranceSettled() {
+        renderNext();
+      }
+
+      function onPageInteraction(event) {
+        var detail = event && event.detail;
+        if (!detail) return;
+        if (detail.signal && pageSignal && detail.signal !== pageSignal) return;
+        var paused = detail.phase === 'pause';
+        if (detail.reason === 'page-wipe') wipePaused = paused;
+        else if (detail.reason === 'menu') menuPaused = paused;
+        else if (detail.reason === 'route') routePaused = paused;
+        else return;
+        if (!paused) renderNext();
+      }
+
+      document.addEventListener('site:entrance-settled', onEntranceSettled);
+      if (document.body) document.body.addEventListener('site:document-entry-settled', onEntranceSettled);
+      if (main) main.addEventListener('site:page-interaction', onPageInteraction);
+
+      if (!isLegacy && window.siteShortViewport && typeof window.siteShortViewport.onChange === 'function') {
+        window.siteShortViewport.onChange(rebuildObserver, localCtrl ? localCtrl.signal : pageSignal);
+      }
+
+      function dispose() {
+        if (disposed) return;
+        disposed = true;
+        disconnectObserver();
+        queue.length = 0;
+        remaining.length = 0;
+        renderedPairs.length = 0;
+        document.removeEventListener('site:entrance-settled', onEntranceSettled);
+        if (document.body) document.body.removeEventListener('site:document-entry-settled', onEntranceSettled);
+        if (main) main.removeEventListener('site:page-interaction', onPageInteraction);
+        if (localCtrl) localCtrl.abort();
+        if (cleanupPage === dispose) cleanupPage = null;
+      }
+
+      cleanupPage = dispose;
+      if (pageSignal && typeof pageSignal.addEventListener === 'function') {
+        pageSignal.addEventListener('abort', dispose, { once: true });
+      }
+
+      rebuildObserver();
     }
 
     window.pageReady(initMermaid);

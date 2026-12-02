@@ -4,7 +4,7 @@
 {{ $hasTracks := false }}{{ if and $isRelease $tracks }}{{ $hasTracks = true }}{{ end }}
 {{ $hasNotes := false }}{{ if .Content }}{{ $hasNotes = true }}{{ end }}
 {{ $hasCredits := false }}{{ if $credits }}{{ $hasCredits = true }}{{ end }}
-{{ $streamingLinks := partial "shared/streaming-links.html" (dict "links" (.Params.links | default dict) "icons" true) }}
+{{ $streamingLinks := partial "shared/streaming-links.html" (.Params.links | default dict) }}
 {{ $hasLinks := ne (strings.TrimSpace (printf "%s" $streamingLinks)) "" }}
 {{ $footerMeta := "" }}
 {{ if $isRelease }}{{ $footerMeta = .Params.catalog }}{{ else }}{{ $footerMeta = .Params.label }}{{ end }}
@@ -134,7 +134,7 @@
       <section data-single-mobile-slide="listen" class="single-mobile-slide" hidden>
         <div data-single-mobile-group class="optical-center m-auto flex w-full flex-col text-center select-none">
           {{/*  <span data-single-mobile-heading class="meta-label mb-5 block">Listen</span>  */}}
-          <div data-single-mobile-listen data-single-wipe-prose class="flex flex-wrap items-center justify-center gap-y-1">{{ $streamingLinks }}</div>
+          <div data-single-mobile-listen data-single-wipe-prose class="flex flex-col items-center justify-center gap-y-1">{{ $streamingLinks }}</div>
         </div>
       </section>
     {{ end }}

@@ -589,8 +589,8 @@ async function downloadImage(url, filePath, blockId) {
       );
       const fresh = block.image?.file?.url || block.image?.external?.url;
       if (fresh) downloadUrl = fresh;
-    } catch (e) {
-      console.warn(`    [警告] 刷新图片 URL 失败: ${e.message}`);
+    } catch {
+      console.warn("    [警告] 刷新媒体地址失败，尝试原地址");
     }
   }
 
@@ -629,7 +629,7 @@ async function downloadAndConvertImages(articleNumber) {
     const webpPath = join(imgDir, `${idx}.webp`);
     const tmpPath = join(imgDir, `.tmp-${idx}`);
 
-    console.log(`  [${i + 1}/${imageTasks.length}] ${url.slice(0, 80)}...`);
+    console.log(`  [${i + 1}/${imageTasks.length}] 图片 #${idx}`);
     try {
       const buf = await downloadImage(url, tmpPath, blockId);
       console.log(`    -> ${(buf.length / 1024).toFixed(0)} KB`);
@@ -654,9 +654,9 @@ async function downloadAndConvertImages(articleNumber) {
 
       const relName = `${idx}.${finalFile.endsWith(".webp") ? "webp" : finalFile.split(".").pop()}`;
       map.set(placeholder, `{{< image src="images/blog/${articleNumber}/${relName}" caption="${escapeAttr(caption)}" alt="${escapeAttr(alt)}" width="${width}" height="${height}" center="true" >}}`);
-    } catch (e) {
-      console.error(`    [错误] ${e.message}`);
-      map.set(placeholder, `<!-- IMAGE FAILED: ${url} -->`);
+    } catch {
+      console.error(`    [错误] 图片 #${idx} 下载或处理失败`);
+      map.set(placeholder, `<!-- IMAGE FAILED: #${idx} (download or processing) -->`);
     } finally { try { unlinkSync(tmpPath); } catch {} }
   }
   return map;
@@ -675,7 +675,7 @@ async function downloadAndConvertAudio(articleNumber) {
     const m4aPath = join(audioDir, `${idx}.m4a`);
     const tmpPath = join(audioDir, `.tmp-${idx}`);
 
-    console.log(`  [${i + 1}/${audioTasks.length}] ${url.slice(0, 80)}...`);
+    console.log(`  [${i + 1}/${audioTasks.length}] 音频 #${idx}`);
     try {
       const buf = await downloadImage(url, tmpPath, blockId);
       console.log(`    -> ${(buf.length / 1024).toFixed(0)} KB`);
@@ -687,16 +687,16 @@ async function downloadAndConvertAudio(articleNumber) {
       ], { stdio: "pipe", timeout: 60000 });
 
       if (r.status !== 0) {
-        console.warn(`    [警告] ffmpeg 转换失败: ${r.stderr.toString().slice(-200)}`);
-        map.set(placeholder, `<!-- AUDIO FAILED: ${url} -->`);
+        console.warn(`    [警告] 音频 #${idx} ffmpeg 转换失败`);
+        map.set(placeholder, `<!-- AUDIO FAILED: #${idx} (conversion) -->`);
       } else {
         console.log(`    -> ${idx}.m4a`);
         const title = caption || `Track ${idx}`;
         map.set(placeholder, `{{< audio src="audio/blog/${articleNumber}/${idx}.m4a" title="${escapeAttr(title)}" >}}`);
       }
-    } catch (e) {
-      console.error(`    [错误] ${e.message}`);
-      map.set(placeholder, `<!-- AUDIO FAILED: ${url} -->`);
+    } catch {
+      console.error(`    [错误] 音频 #${idx} 下载或处理失败`);
+      map.set(placeholder, `<!-- AUDIO FAILED: #${idx} (download or processing) -->`);
     } finally { try { unlinkSync(tmpPath); } catch {} }
   }
   return map;

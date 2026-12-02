@@ -53,6 +53,10 @@ export function createDiscoPagination(nav, goToPage, signal) {
     }
 
     function position(content, overflow) {
+        if (window.siteShortViewport?.isMobile) {
+            nav.setAttribute('data-pagination-flow', '');
+            return;
+        }
         if (!targetVisible) return;
         const height = shell?.clientHeight ?? window.innerHeight;
         const center = height * .85;

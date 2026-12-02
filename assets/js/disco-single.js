@@ -29,9 +29,13 @@ function init() {
     const lifecycle = new AbortController();
     const signal = lifecycle.signal;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const shortViewport = window.siteShortViewport;
+    const isShort = () => !!shortViewport?.isDesktop;
     const main = root.closest('.site-main');
     const frame = root.closest('.page-frame');
     const viewport = root.querySelector('[data-single-desktop-viewport]');
+    const noteView = root.querySelector('[data-single-note]');
+    const noteContent = root.querySelector('[data-disco-note-content]');
     const wheelScope = root.closest('.site-shell') || viewport;
     const slides = Array.from(root.querySelectorAll('[data-single-desktop-slide]'));
     const nav = root.querySelector('[data-single-desktop-nav]');
@@ -42,6 +46,29 @@ function init() {
     let wheelResumeAt = 0;
     let hasWheeled = false;
     let layoutFrame = null;
+    let noteSnapshot = { top: 0, anchor: null };
+
+    function captureNoteReading() {
+        if (!desktop.matches || !noteView || !shortViewport || currentView !== 'notes') return;
+        noteSnapshot = shortViewport.captureReadingAnchor(noteView, noteContent, isShort());
+        frame.__singleNoteReading = {
+            mobile: false, short: isShort(), top: noteSnapshot.top,
+            index: noteSnapshot.anchor ? Array.from(noteContent.children).indexOf(noteSnapshot.anchor.element) : -1,
+            relativeTop: noteSnapshot.anchor?.relativeTop
+        };
+    }
+
+    function adoptMobileNote() {
+        const saved = frame.__singleNoteReading;
+        const mobileNote = frame.querySelector('[data-single-mobile-slide="note"]');
+        if (!desktop.matches || !saved?.mobile || (!saved.short && !isShort()) || !mobileNote || mobileNote.hidden || !noteContent) return;
+        currentView = 'notes';
+        const element = noteContent.children[saved.index];
+        noteSnapshot = { top: saved.top, anchor: element ? { element, relativeTop: saved.relativeTop } : null };
+        render();
+        shortViewport.restoreReadingAnchor(noteView, noteSnapshot, isShort());
+        captureNoteReading();
+    }
     const historyPath = window.location.pathname + window.location.search;
     const initialView = currentView;
     const historyStructure = JSON.stringify([
@@ -150,7 +177,12 @@ function init() {
             }
             render();
             saveHistoryView();
-            if (paging) slides[currentPage].scrollTop = 0;
+            if (isShort()) {
+                noteSnapshot = { top: 0, anchor: null };
+                shortViewport.resetScroll();
+            } else if (paging) {
+                slides[currentPage].scrollTop = 0;
+            }
             await transition(incoming, 'in', op);
             completed = !op.controller.signal.aborted;
         } catch (error) {
@@ -180,13 +212,13 @@ function init() {
     }
 
     if (viewport) wheelScope.addEventListener('wheel', (event) => {
-        if (!canInteract() || currentView !== 'details' || frame.hasAttribute('data-single-desktop-escape')) return;
+        if (!canInteract() || currentView !== 'details' || isShort() || frame.hasAttribute('data-single-desktop-escape')) return;
         const target = event.target?.nodeType === 3 ? event.target.parentElement : event.target;
         if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
             || !event.cancelable || window.getSelection?.()?.isCollapsed === false) return;
         const button = target?.closest('button');
         const pagerButton = button && nav?.contains(button);
-        if (!pagerButton && (target?.isContentEditable || target?.closest('a, button, input, textarea, select, summary, audio, video, iframe, [contenteditable], [role="button"], [role="slider"]'))) return;
+        if (!pagerButton && (target?.isContentEditable || target?.closest('a, button, input, textarea, select, summary, audio, video, iframe, [contenteditable], [role="button"]:not(.track-play-btn), [role="slider"]'))) return;
         const scale = event.deltaMode === 1 ? parseFloat(getComputedStyle(target).lineHeight) || 16
             : event.deltaMode === 2 ? viewport.clientHeight : 1;
         const x = event.deltaX * scale;
@@ -230,13 +262,35 @@ function init() {
 
     viewToggle?.addEventListener('click', toggleView, { signal });
 
+    slides.filter(slide => slide.dataset.singleDesktopSlide === 'tracks').forEach(slide => {
+        const tracks = slide.querySelectorAll('.track-play-btn[data-audio]');
+        if (!tracks.length) return;
+        slide.tabIndex = -1;
+        tracks.forEach(track => {
+            track.tabIndex = 0;
+            track.setAttribute('role', 'button');
+        });
+    });
+
+    viewport?.addEventListener('keydown', event => {
+        if (event.defaultPrevented || (event.key !== 'Enter' && event.key !== ' ')) return;
+        const track = event.target.closest('.track-play-btn[data-audio]');
+        const slide = track?.closest('[data-single-desktop-slide="tracks"]');
+        if (!slide || slide.hidden || currentView !== 'details' || !canInteract()) return;
+        if (event.key === ' ' && slide.hasAttribute('data-track-pointer-focus')) return;
+        event.preventDefault();
+        if (!event.repeat) track.click();
+    }, { signal });
+
     viewport?.addEventListener('click', event => {
-        if (!event.detail || !event.target.closest('.track-play-btn[data-audio]')) return;
-        const slide = event.target.closest('[data-single-desktop-slide="tracks"]');
-        if (slide && document.activeElement === slide) slide.setAttribute('data-track-pointer-focus', '');
+        const track = event.target.closest('.track-play-btn[data-audio]');
+        const slide = track?.closest('[data-single-desktop-slide="tracks"]');
+        if (event.detail && slide && (document.activeElement === slide || document.activeElement === track)) {
+            slide.setAttribute('data-track-pointer-focus', '');
+        }
     }, { capture: true, signal });
     viewport?.addEventListener('focusout', event => {
-        event.target.removeAttribute('data-track-pointer-focus');
+        event.target.closest('[data-single-desktop-slide="tracks"]')?.removeAttribute('data-track-pointer-focus');
     }, { signal });
 
     nav?.addEventListener('click', (event) => {
@@ -250,7 +304,7 @@ function init() {
 
     function updateCapacity() {
         frame.removeAttribute('data-single-desktop-escape');
-        if (!desktop.matches) return;
+        if (!desktop.matches || isShort()) return;
         const active = views.find(view => view.getAttribute('data-disco-view') === currentView);
         const header = document.querySelector('.site-header');
         const top = header.getBoundingClientRect().height + parseFloat(getComputedStyle(header).marginBottom);
@@ -272,6 +326,22 @@ function init() {
         layoutFrame = requestAnimationFrame(() => { layoutFrame = null; layout(); });
     });
     observer.observe(frame);
+    noteView?.addEventListener('scroll', () => {
+        if (!isShort()) captureNoteReading();
+    }, { passive: true, signal });
+    window.addEventListener('scroll', () => {
+        if (desktop.matches && isShort() && currentView === 'notes') captureNoteReading();
+    }, { passive: true, signal });
+    shortViewport?.onChange(() => {
+        clearWheel();
+        cancelOperation();
+        updateCapacity();
+        adoptMobileNote();
+        if (desktop.matches && currentView === 'notes' && noteView) {
+            shortViewport.restoreReadingAnchor(noteView, noteSnapshot, isShort());
+            captureNoteReading();
+        }
+    }, signal);
     desktop.addEventListener('change', layout, { signal });
     reducedMotion.addEventListener('change', cancelOperation, { signal });
     document.fonts?.addEventListener('loadingdone', updateCapacity, { signal });
@@ -298,15 +368,18 @@ function init() {
     }, { once: true });
     restoreHistoryView();
     render();
+    adoptMobileNote();
     layout();
 }
 
-if (desktop.matches) {
-    init();
-} else {
-    desktop.addEventListener('change', (event) => {
-        if (event.matches) init();
-    }, { signal: window.__pageAbort?.signal });
-}
+window.pageReady(() => {
+    if (desktop.matches) {
+        init();
+    } else {
+        desktop.addEventListener('change', (event) => {
+            if (event.matches) init();
+        }, { signal: window.__pageAbort?.signal });
+    }
+});
 
 })();

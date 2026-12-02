@@ -1,0 +1,53 @@
+Astral Parade font inputs
+
+Local sources under scripts/font-sources/ are intentionally not published
+or tracked. Keep the full source files separately; do not replace them with
+their generated subsets. The publishable copyright notices and full SIL
+OFL 1.1 text for all families are in static/fonts/OFL-Prose.txt.
+
+Current generation inputs
+
+Iosevka-Extended.woff2 — Iosevka v34.2.1, ttfautohint v1.8.4.
+Byte-for-byte copy of the full font previously served at
+static/fonts/Iosevka-Extended.woff2 (added back in 0e2e000). Its internal
+names and copyright match the project family/version; the exact upstream
+distribution archive has not been identified.
+SHA-256: cf76912ccc5324972a6e8f7209aca1d8e58af25e994dda24b483eb75c5e17032
+Copyright (c) 2015-2026, Renzhi Li (aka. Belleve Invis, belleve@typeof.net).
+https://github.com/be5invis/Iosevka/blob/v34.2.1/LICENSE.md
+
+Fraunces normal and italic — Latin WOFF2, internal version 1.000 [b76b70a41].
+Normal remains an unchanged input in static/fonts/. The full Italic is a
+byte-for-byte copy of the original static/fonts/fraunces-latin-full-italic.woff2
+and now lives under scripts/font-sources/ with the same filename.
+Italic SHA-256: 04a14ea380db53a35a3ec651934b21061234685bb604d30aac82663b5d9e539b
+SIL OFL 1.1; the upstream notice is dated 2018 and the font files carry
+2020. Both notices are kept in the distribution.
+https://github.com/undercasetype/Fraunces/blob/b76b70a41/OFL.txt
+
+npm run subset builds ordinary Italic and Prose Italic independently from
+that full local file. npm run subset -- --prose-only still needs that file;
+the other Prose inputs are the existing WOFF2 files under static/fonts/.
+Neither mode uses the published ordinary Italic as an input.
+
+Noto Serif CJK SC v2.003 — Adobe original for the ordinary and Prose subsets.
+https://github.com/notofonts/noto-cjk/blob/Serif2.003/Serif/LICENSE
+NotoSerifCJKsc-VF.ttf dbf8ac0523dc19fa6294c52ce127a81c1b5b43ddc2e0915942bfd50aa58f4c53
+
+Noto Serif (Latin/Greek/Cyrillic) — Noto Project normal v2.015, italic v2.013.
+https://github.com/google/fonts/blob/main/ofl/notoserif/OFL.txt
+NotoSerif-VariableFont_wdth,wght.ttf 26485cbd00507110de7a77cd63d0ec99d356f38e5d9c0c5d07ecea1c7827ea24
+NotoSerif-Italic-VariableFont_wdth,wght.ttf 061daf34bfdd0e0635ce3d4f701398772ce2944ee0b24f584e0273366bbea468
+
+The reviewed upstream OFL notices do not designate a Reserved Font Name.
+The offline generator prints input versions and hashes, the fontTools
+version, and coverage and size for each validated output. Use the same
+fontTools and WOFF2 compression environment to reproduce bytes.
+
+Historical sources (not needed by the SC-only generator)
+
+Noto Serif CJK JP and KR — Adobe variable TTFs from Noto Serif CJK v2.003.
+Upstream release: https://github.com/notofonts/noto-cjk/releases/tag/Serif2.003
+SIL OFL 1.1: https://github.com/notofonts/noto-cjk/blob/Serif2.003/Serif/LICENSE
+NotoSerifCJKjp-VF.ttf c2ff7cffb6ef75193d4406b030eab5aa6503c48004acec6b040327e2fe1e9e51
+NotoSerifCJKkr-VF.ttf b5162725c15f3ef91e53de76291c5dc555ef7576578d43423d2fd9ae40559ad1

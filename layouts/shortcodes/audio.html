@@ -11,15 +11,17 @@
 
     <div class="inline-audio-info">
       <div class="inline-audio-title-wrapper">
-        <span class="inline-audio-title">{{ $title }}</span>
+        <span class="inline-audio-title"><span data-audio-title>{{ $title }}</span><span data-audio-loading-label aria-hidden="true">Loading<span>...</span></span></span>
       </div>
-      <div class="inline-audio-progress-container">
+      <div class="inline-audio-progress-container" role="slider" tabindex="0"
+           aria-label="Playback position: {{ $title }}" aria-valuemin="0" aria-valuemax="0"
+           aria-valuenow="0" aria-valuetext="0:00 / --:--" aria-disabled="true">
         <div class="inline-audio-progress-track"></div>
         <div class="inline-audio-progress-fill"></div>
       </div>
     </div>
 
-    <span class="inline-audio-time">0:00 / 0:00</span>
+    <span class="inline-audio-time">0:00 / --:--</span>
 
   </div>
 </div>

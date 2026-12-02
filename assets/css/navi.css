@@ -59,11 +59,10 @@
 
 .toc ul ul a {
   font-size: 9px;
-  opacity: 0.65;
+  color: color-mix(in srgb, var(--meta) 65%, transparent);
 }
 
 .toc a:hover,
 .toc a.is-active {
   color: var(--my-color-black);
-  opacity: 1;
 }

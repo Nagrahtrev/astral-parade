@@ -4,7 +4,7 @@
   --my-color-white: #eeeeee;
   --my-color-paper: #3b3b3b;
 
-  --font-cjk: 'Noto Serif CJK SC', 'Noto Serif CJK JP', 'Noto Serif CJK KR', 'Noto Serif', serif;
+  --font-cjk: 'Noto Serif CJK SC', 'Noto Serif', serif;
 
   --hover-fast: 100ms ease;
   --hover-easing: cubic-bezier(0.37, 0, 0.63, 1);
@@ -24,10 +24,11 @@
   --structure-fade-out-duration: 500ms;
   --structure-fade-out-easing: linear;
 
-  --header-h: 76px;
   --header-h-mobile: 56px;
   --page-x: 1.25rem;
   --content-max: 1280px;
+  --reader-scrollbar-size: 9px;
+  --reader-scrollbar-thumb-size: 4px;
   --reader-boundary-top: 0.2rem;
   --reader-boundary-bottom: -1.5rem;
   --region-top-edge: 29px;

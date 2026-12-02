@@ -9,6 +9,7 @@ import { cancelOnMultiTouch, touchDistance, TOUCH_COMMIT_PX, verticalIntent } fr
 window.pageReady(() => {
     if (document.documentElement.hasAttribute('data-legacy-reading')) return;
     const mobile = window.matchMedia('(width < 48rem)');
+    const shortViewport = window.siteShortViewport;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const root = document.querySelector('[data-single-mobile]');
     const pageSignal = window.__pageAbort?.signal;
@@ -55,6 +56,7 @@ window.pageReady(() => {
     let checkingCapacity = false;
     let suspendedScroll = null;
     let readingScroll = null;
+    let shortReading = { top: 0, anchor: null };
     let scrollFocus = null;
     const historyPath = window.location.pathname + window.location.search;
     let historyStructure = '';
@@ -289,6 +291,11 @@ window.pageReady(() => {
     function updateCapacity(cancelOnChange = true) {
         if (disposed || signal.aborted || checkingCapacity || !viewport || !frame) return;
         if (!mobile.matches) { clearCapacity(); return; }
+        if (shortViewport?.isMobile) {
+            clearCapacity();
+            pagination?.position(slides[currentPage], true);
+            return;
+        }
         const slide = slides[currentPage];
         const group = slide?.querySelector('[data-single-mobile-group]');
         if (!group || root.getBoundingClientRect().width <= 0) return;
@@ -475,7 +482,7 @@ window.pageReady(() => {
 
     function splitNoteLines(block, op) {
         if (!measurementKey(block)) return [block];
-        if (block.querySelector(':not(a, em, strong, b, i, s, span, code, br), [id]')) {
+        if (block.querySelector(':not(a, em, strong, b, i, s, del, span, code, br), [id]')) {
             return wrapBlock(block);
         }
 
@@ -635,6 +642,9 @@ window.pageReady(() => {
         if (resetScroll) {
             readingScroll = null;
             resetSlideScroll(slides[index]);
+            shortReading = { top: 0, anchor: null };
+            if (shortViewport?.isMobile) shortViewport.resetScroll();
+            publishNoteReading();
         }
         pagination?.update(currentPage, slides.length);
         updateCapacity(false);
@@ -900,12 +910,13 @@ window.pageReady(() => {
 
     function pagingDistance(gesture, point) {
         return touchDistance(gesture, point, (axis, direction) => {
+            if (axis === 'y' && shortViewport?.isMobile) return false;
             return axis === 'x' ? legalPage(direction) : canOwnDirection(gesture.owners, direction);
         }, gesture.target, root);
     }
 
     function canTrackTouch() {
-        return canInteract() && !root.hasAttribute('data-single-mobile-escape')
+        return canInteract() && (shortViewport?.isMobile || !root.hasAttribute('data-single-mobile-escape'))
             && (!operation || operation.phase === 'entering');
     }
 
@@ -916,9 +927,11 @@ window.pageReady(() => {
             const owner = primaryScrollOwner();
             if (owner.clientHeight + 1 < Math.min(owner.scrollHeight, minimumReadingLine(slides[currentPage]))) return;
             readingScroll = captureScroll(slides[currentPage]);
+            captureShortReading();
         }, { passive: true, capture: true, signal });
 
         root.addEventListener('wheel', (event) => {
+            if (shortViewport?.isMobile) return;
             if (!canInteract() || root.hasAttribute('data-single-mobile-escape') || slides.length <= 1) return;
             const delta = wheelDelta(event);
             if (!delta) return;
@@ -1025,6 +1038,7 @@ window.pageReady(() => {
         if (document.body.classList.contains('mobile-menu-open')) paused.add('menu');
         void root.offsetWidth;
         showSlide(currentPage, false);
+        adoptDesktopNote();
         bindInput();
         captureLayout();
 
@@ -1076,6 +1090,57 @@ window.pageReady(() => {
     const controller = { dispose, invalidateMeasurements };
     root.__singleMobileController = controller;
     pageSignal?.addEventListener('abort', dispose, { once: true });
+
+    function captureShortReading() {
+        if (!mobile.matches || !initialized || operation || paused.size || !shortViewport) return;
+        const slide = slides[currentPage];
+        const content = slide.querySelector('[data-single-mobile-note-content]')
+            || slide.querySelector('[data-single-mobile-scroll]') || slide.querySelector('[data-single-mobile-group]');
+        shortReading = shortViewport.captureReadingAnchor(primaryScrollOwner(slide), content, shortViewport.isMobile);
+        publishNoteReading();
+    }
+
+    function publishNoteReading() {
+        const slide = slides[currentPage];
+        if (!mobile.matches || slide?.dataset.singleMobileSlide !== 'note') return;
+        const content = slide.querySelector('[data-single-mobile-note-content]');
+        frame.__singleNoteReading = {
+            mobile: true, short: !!shortViewport?.isMobile, top: shortReading.top,
+            index: shortReading.anchor ? Array.from(content.children).indexOf(shortReading.anchor.element) : -1,
+            relativeTop: shortReading.anchor?.relativeTop
+        };
+    }
+
+    function adoptDesktopNote() {
+        const saved = frame.__singleNoteReading;
+        if (!mobile.matches || !saved || saved.mobile || (!saved.short && !shortViewport?.isMobile)
+            || !frame.querySelector('[data-single-note].is-active')) return;
+        const page = slides.findIndex(slide => slide.dataset.singleMobileSlide === 'note');
+        if (page < 0) return;
+        suspendedScroll = null;
+        readingScroll = null;
+        showSlide(page, false);
+        const element = slides[page].querySelector('[data-single-mobile-note-content]').children[saved.index];
+        shortReading = { top: saved.top, anchor: element ? { element, relativeTop: saved.relativeTop } : null };
+        shortViewport.restoreReadingAnchor(primaryScrollOwner(), shortReading, shortViewport.isMobile);
+        captureShortReading();
+    }
+
+    window.addEventListener('scroll', () => {
+        if (shortViewport?.isMobile) captureShortReading();
+    }, { passive: true, signal });
+    shortViewport?.onChange(() => {
+        touchGesture = null;
+        clearWheel();
+        cancelOperation();
+        if (!mobile.matches || !initialized) return;
+        adoptDesktopNote();
+        const snapshot = shortReading;
+        updateCapacity();
+        shortViewport.restoreReadingAnchor(primaryScrollOwner(), snapshot, shortViewport.isMobile);
+        readingScroll = captureScroll(slides[currentPage]);
+        suspendedScroll = null;
+    }, signal);
 
     main?.addEventListener('site:page-interaction', (event) => {
         const detail = event.detail;

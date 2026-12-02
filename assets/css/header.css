@@ -120,15 +120,6 @@ body.layout-scroll .site-header {
   transition: color var(--hover-fast);
 }
 
-.header-player-btn:focus-visible {
-  color: var(--my-color-red);
-}
-
-.header-player-btn:focus-visible {
-  outline: 1px solid var(--my-color-red);
-  outline-offset: 3px;
-}
-
 .header-player-btn > span {
   display: flex;
 }
@@ -173,17 +164,15 @@ body.layout-scroll .site-header {
   color: color-mix(in srgb, var(--my-color-black) 72%, transparent);
   text-overflow: ellipsis;
   text-decoration: none;
-  transition: opacity var(--hover-fast);
+  transition: color var(--hover-fast);
   user-select: none;
 }
 
-.header-player-title:hover,
-.header-player-title:focus-visible {
-  opacity: 0.7;
+.header-player-title:hover {
+  color: color-mix(in srgb, var(--my-color-black) 50.4%, transparent);
 }
 
 .header-player-title:focus-visible {
-  outline: 1px solid var(--my-color-red);
   outline-offset: -1px;
 }
 
@@ -226,14 +215,6 @@ body.layout-scroll .site-header {
   width: 0;
   background: var(--my-color-red);
   transition: width 75ms linear;
-}
-
-.header-player-progress:focus-visible {
-  outline: none;
-}
-
-.header-player-progress:focus-visible .header-player-progress-track {
-  background: color-mix(in srgb, var(--my-color-black) 28%, transparent);
 }
 
 @media (max-width: 79.999rem) {
@@ -316,11 +297,6 @@ body.layout-scroll .site-header {
     padding-bottom: 0;
   }
 
-  #mobile-menu-btn:focus-visible {
-    outline: 1px solid currentColor;
-    outline-offset: 3px;
-  }
-
   #mobile-menu-btn > svg {
     position: absolute;
     inset: 0;
@@ -349,9 +325,14 @@ body.layout-scroll .site-header {
       0
       max(1.1rem, env(safe-area-inset-bottom));
     overflow-y: auto;
+    scrollbar-width: none;
     overscroll-behavior: contain;
     visibility: hidden;
     pointer-events: none;
+  }
+
+  #mobile-menu-dropdown::-webkit-scrollbar {
+    display: none;
   }
 
   #mobile-menu-dropdown.is-open {
@@ -406,6 +387,14 @@ body.layout-scroll .site-header {
   #mobile-menu-dropdown[data-menu-links-visible] .mobile-menu-link /*,
   #mobile-menu-dropdown[data-menu-links-visible] > [data-mobile-menu-home] */ {
     visibility: visible;
+  }
+}
+
+@media (width < 48rem) and (height < 30rem) {
+  html:not([data-legacy-reading]) #mobile-menu-dropdown [data-mobile-nav] {
+    flex: none;
+    margin-block: auto;
+    transform: none;
   }
 }
 

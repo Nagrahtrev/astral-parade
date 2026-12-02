@@ -15,9 +15,7 @@
   font-variation-settings: "opsz" 120, "SOFT" 70, "WONK" 0;
   line-height: 0.9;
   letter-spacing: -0.045em;
-  transition:
-    color var(--hover-short),
-    opacity var(--hover-short);
+  transition: color var(--hover-short);
 }
 
 @media (min-width: 48rem) {
@@ -27,15 +25,12 @@
 }
 
 .filter-btn:not([data-disco-view-toggle]) {
-  color: var(--my-color-black);
-  opacity: 0.35;
+  color: color-mix(in srgb, var(--my-color-black) 35%, transparent);
   user-select: none;
 }
 
-.filter-btn.active,
-.filter-btn.is-active,
-.filter-btn[aria-pressed="true"] {
-  opacity: 1;
+.filter-btn:not([data-disco-view-toggle])[aria-pressed="true"] {
+  color: var(--my-color-black);
 }
 
 .filter-btn.active,

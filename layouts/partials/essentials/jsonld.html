@@ -140,7 +140,7 @@
 
 
 {{/* ---- MusicAlbum (Disco Release) ---- */}}
-{{- if and (eq .Type "discography") (eq .Params.category "Releases") -}}
+{{- if and (eq .Type "discography") (eq .Params.category "Releases") (not .Params.release_preview) -}}
 {{- $tracks := .Params.tracklist -}}
 {{- $trackCount := len $tracks -}}
 {{- $artist := default "nova+z" .Params.artist -}}

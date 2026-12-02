@@ -1,3 +1,71 @@
+window.createAudioPlayback = (() => {
+    let owner;
+
+    return (audio, { signal, update, cancelFade, fadeOut }) => {
+        let attempt = 0;
+        let requested = false;
+        let pending = false;
+        let loading = false;
+        const options = { signal };
+
+        const refresh = (busy) => {
+            loading = busy;
+            update(requested, busy);
+        };
+
+        const stop = (fade = false) => {
+            const shouldFade = fade && requested && !loading && !audio.paused;
+            const stopped = ++attempt;
+            requested = pending = false;
+            cancelFade();
+            refresh(false);
+            const pause = () => {
+                if (stopped !== attempt) return;
+                audio.pause();
+                if (owner === stop) owner = null;
+            };
+            if (shouldFade) fadeOut(pause);
+            else pause();
+        };
+
+        const start = (prepare, fadeIn) => {
+            if (signal?.aborted) return;
+            if (owner && owner !== stop) owner();
+            owner = stop;
+            const playing = ++attempt;
+            requested = pending = true;
+            prepare();
+            refresh(true);
+            fadeIn();
+            audio.play().then(() => {
+                if (playing !== attempt) return;
+                pending = false;
+                if (audio.paused || audio.error) stop();
+                else refresh(audio.readyState < 3);
+            }, error => {
+                if (playing !== attempt) return;
+                stop();
+                console.warn('Audio playback failed:', error);
+            });
+        };
+
+        audio.addEventListener('waiting', () => {
+            if (requested && !audio.paused && audio.readyState < 3) refresh(true);
+        }, options);
+        audio.addEventListener('playing', () => {
+            if (requested && !pending && !audio.paused && audio.readyState >= 3) refresh(false);
+        }, options);
+        audio.addEventListener('pause', () => {
+            if (requested && !pending && audio.paused && !audio.ended) stop();
+        }, options);
+        audio.addEventListener('error', () => {
+            if (requested && audio.error) stop();
+        }, options);
+
+        return { start, stop, requested: () => requested };
+    };
+})();
+
 window.pageReady(() => {
     if (document.documentElement.hasAttribute('data-legacy-reading')) return;
     const playerUI = document.getElementById('header-player');
@@ -29,11 +97,11 @@ window.pageReady(() => {
     let currentReleaseUrl = '';
     let tracks = [];
     let fadeRAF = null;
-    let switchingTrack = false;
     let hideTimer = null;
     let isDraggingProg = false;
 
     const pTitle = document.getElementById('player-title');
+    const pTitleText = pTitle.querySelector('[data-audio-title]');
     const pTime = document.getElementById('player-time');
     const pProgContainer = document.getElementById('player-progress-container');
     const pProgBar = document.getElementById('player-progress-bar');
@@ -68,7 +136,7 @@ window.pageReady(() => {
         fadeRAF = requestAnimationFrame(tick);
     };
 
-    const fadeOutAndPause = () => {
+    const fadeOutAndPause = (pause) => {
         cancelAnimationFrame(fadeRAF);
         const startVol = audio.volume;
         const start = performance.now();
@@ -78,7 +146,7 @@ window.pageReady(() => {
             if (vol > 0) {
                 fadeRAF = requestAnimationFrame(tick);
             } else {
-                audio.pause();
+                pause();
                 audio.volume = 0.5;
             }
         };
@@ -91,12 +159,22 @@ window.pageReady(() => {
 
     const syncPageState = () => {
         const activeUrl = currentPlayIndex >= 0 ? tracks[currentPlayIndex]?.url : '';
-        const isPlaying = !audio.paused && !audio.ended;
+        const isPlaying = playback.requested() && !audio.paused && !audio.ended;
 
         getPageButtons().forEach((btn) => {
             btn.classList.toggle('is-playing', Boolean(activeUrl) && btn.dataset.audio === activeUrl && isPlaying);
         });
     };
+
+    const playback = window.createAudioPlayback(audio, {
+        update(playing, loading) {
+            pTitle.toggleAttribute('data-audio-loading', loading);
+            syncPlayerUI(playing);
+            syncPageState();
+        },
+        cancelFade: () => cancelAnimationFrame(fadeRAF),
+        fadeOut: fadeOutAndPause,
+    });
 
     const showPlayer = () => {
         clearTimeout(hideTimer);
@@ -120,8 +198,8 @@ window.pageReady(() => {
         tracks = [];
         audio.volume = 0.5;
         pProgBar.style.width = '0%';
-        pTime.textContent = '0:00 / 0:00';
-        pTitle.textContent = '';
+        pTime.textContent = '0:00 / --:--';
+        pTitleText.textContent = '';
         pTitle.removeAttribute('href');
         pTitle.removeAttribute('title');
         currentReleaseUrl = '';
@@ -148,10 +226,17 @@ window.pageReady(() => {
         }
     });
 
+    const startTrack = () => {
+        const url = tracks[currentPlayIndex].url;
+        playback.start(() => {
+            if (audio.getAttribute('src') !== url || audio.error) audio.src = url;
+        }, () => fadeIn(0.5));
+        syncPageState();
+    };
+
     const loadAndPlay = (index) => {
         if (!tracks[index]) return;
 
-        switchingTrack = true;
         clearTimeout(hideTimer);
 
         const previousUrl = currentPlayIndex >= 0 ? tracks[currentPlayIndex]?.url : '';
@@ -164,33 +249,23 @@ window.pageReady(() => {
         const track = tracks[index];
 
         pProgBar.style.width = '0%';
-        pTime.textContent = '0:00 / 0:00';
+        pTime.textContent = '0:00 / --:--';
         pProgContainer.setAttribute('aria-valuenow', '0');
-        pTitle.textContent = track.title;
+        pProgContainer.setAttribute('aria-disabled', 'true');
+        pTitleText.textContent = track.title;
         pTitle.title = track.title;
         if (currentReleaseUrl) pTitle.href = currentReleaseUrl;
         showPlayer();
 
-        audio.src = track.url;
-        fadeIn(0.5);
-        audio.play().catch((err) => {
-            switchingTrack = false;
-            console.warn('Failed to load player:', err);
-            syncPlayerUI(false);
-        });
-
-        syncPageState();
+        startTrack();
+        syncProgress();
     };
 
     const togglePlayPause = () => {
         if (currentPlayIndex < 0) return;
 
-        if (audio.paused) {
-            fadeIn(0.5);
-            audio.play().catch((err) => console.warn('Playback failed:', err));
-        } else {
-            fadeOutAndPause();
-        }
+        if (playback.requested()) playback.stop(true);
+        else startTrack();
     };
 
     const bindPageTracks = () => {
@@ -265,56 +340,40 @@ window.pageReady(() => {
         togglePlayPause();
     });
 
-    audio.addEventListener('play', () => {
-        switchingTrack = false;
-
-        const currentBtn = currentPlayIndex >= 0 ? findPageButton(tracks[currentPlayIndex]?.url) : null;
-        if (currentBtn) {
-            currentBtn.classList.add('is-playing');
-        }
-
-        syncPlayerUI(true);
-        showPlayer();
-    });
-
-    audio.addEventListener('pause', () => {
-        if (switchingTrack) return;
-
-        const currentBtn = currentPlayIndex >= 0 ? findPageButton(tracks[currentPlayIndex]?.url) : null;
-        if (currentBtn) {
-            currentBtn.classList.remove('is-playing');
-        }
-
-        syncPlayerUI(false);
-    });
-
-    audio.addEventListener('timeupdate', () => {
+    const duration = () => audio.readyState >= 1 && Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+    const syncProgress = () => {
+        if (currentPlayIndex < 0) return;
         const cur = audio.currentTime;
-        const dur = audio.duration;
-        pTime.textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
+        const dur = duration();
+        pTime.textContent = `${formatTime(cur)} / ${dur ? formatTime(dur) : '--:--'}`;
+        pProgContainer.setAttribute('aria-disabled', String(!dur));
 
         if (!isDraggingProg && dur) {
             const percent = (cur / dur) * 100;
             pProgBar.style.width = `${percent}%`;
             pProgContainer.setAttribute('aria-valuenow', String(Math.round(percent)));
         }
-    });
+    };
+    for (const type of ['loadedmetadata', 'durationchange', 'timeupdate', 'seeked', 'emptied']) {
+        audio.addEventListener(type, syncProgress);
+    }
 
     audio.addEventListener('ended', () => {
-        cancelAnimationFrame(fadeRAF);
+        if (!audio.ended || !playback.requested()) return;
 
         if (currentPlayIndex >= 0 && currentPlayIndex < tracks.length - 1) {
             loadAndPlay(currentPlayIndex + 1);
             return;
         }
 
+        playback.stop();
         hidePlayer();
     });
 
     const getClientX = (event) => event.touches ? event.touches[0].clientX : event.clientX;
 
     const updateProgress = (event) => {
-        if (currentPlayIndex < 0 || !audio.duration) return;
+        if (currentPlayIndex < 0 || !duration()) return;
 
         const rect = pProgContainer.getBoundingClientRect();
         if (!rect.width) return;
@@ -340,7 +399,7 @@ window.pageReady(() => {
     }, { passive: false });
 
     pProgContainer.addEventListener('keydown', (event) => {
-        if (currentPlayIndex < 0 || !audio.duration) return;
+        if (currentPlayIndex < 0 || !duration()) return;
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
 
         event.preventDefault();
@@ -372,7 +431,7 @@ window.pageReady(() => {
         if (trackQuery.matches) {
             bindPageTracks();
         } else if (!playerUI.hidden) {
-            audio.pause();
+            playback.stop();
             hidePlayer();
         }
     });

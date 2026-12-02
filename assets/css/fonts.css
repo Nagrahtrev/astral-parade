@@ -27,22 +27,6 @@
 }
 
 @font-face {
-  font-family: 'Noto Serif CJK JP';
-  src: url('/fonts/Noto-Serif-CJK-JP-VF-subset.woff2') format('woff2');
-  font-weight: 200 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Noto Serif CJK KR';
-  src: url('/fonts/Noto-Serif-CJK-KR-VF-subset.woff2') format('woff2');
-  font-weight: 200 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
   font-family: 'Noto Serif';
   src: url('/fonts/Noto-Serif-VF-subset.woff2') format('woff2');
   font-weight: 100 900;

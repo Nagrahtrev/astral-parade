@@ -47,10 +47,20 @@
         }
 
         const desktopListen = desktop.querySelector('[data-single-desktop-listen]');
-        const mobileListen = document.querySelector('[data-single-mobile] [data-single-mobile-listen]');
-        if (desktopListen && mobileListen) {
+        const listenSource = desktop.querySelector('[data-legacy-listen-source]');
+        if (desktopListen && listenSource?.content) {
+            const listenWrap = desktopListen.parentElement;
+            if (listenWrap && !Array.from(listenWrap.children).some(el => el.classList.contains('meta-label'))) {
+                const label = document.createElement('span');
+                label.className = 'meta-label';
+                label.setAttribute('data-legacy-section-label', '');
+                label.textContent = 'Listen';
+                listenWrap.prepend(label);
+            }
             desktopListen.hidden = true;
-            desktopListen.after(mobileListen);
+            if (!listenWrap?.querySelector('[data-legacy-listen]')) {
+                desktopListen.after(listenSource.content.cloneNode(true));
+            }
         }
     }
 
@@ -115,7 +125,8 @@
             if (toggle) {
                 toggle.dataset.legacyLangTarget = next;
                 toggle.textContent = next === 'zh' ? '中文' : 'English';
-                toggle.setAttribute('aria-label', next === 'zh' ? 'Switch to Chinese' : 'Switch to English');
+                toggle.lang = next === 'zh' ? 'zh-CN' : 'en';
+                toggle.setAttribute('aria-label', next === 'zh' ? '切换至中文' : 'Switch to English');
             }
 
             if (privacyLink && basePrivacyHref) {

@@ -48,7 +48,7 @@
   <div data-layout-main data-page-wipe-content class="optical-center about-view is-active flex min-h-0 flex-1 items-center justify-center" data-about-view="intro">
     <div class="mx-auto primary-axes">
       {{ $descEn := .Params.description_en }}
-      {{ $descZh := .Params.description }}
+      {{ $descZh := .Params.description_zh }}
 
       <div id="desc-en" lang="en">
         {{ $lineOrderEn := 0 }}
@@ -88,8 +88,8 @@
   <div data-layout-main data-page-wipe-content class="optical-center about-view overflow-hidden" data-about-view="details">
     <div class="mx-auto grid min-h-0 w-full max-w-[1100px] flex-1 grid-cols-12 gap-4 md:gap-[72px] max-md:flex max-md:flex-col" data-about-surface>
 
-      <aside id="about-chapters" class="col-span-3 flex min-h-0 items-center max-md:col-span-12" data-about-directory>
-        <div data-transition-sequence data-chapter-nav="zh" class="hidden w-full flex-col gap-[0.2rem]" role="tablist" aria-orientation="vertical" aria-label="About chapters">
+      <aside id="about-chapters" class="col-span-3 flex min-h-0 items-center md:pl-[10px] max-md:col-span-12" data-about-directory data-reader-scroll>
+        <div lang="zh-CN" data-transition-sequence data-chapter-nav="zh" class="hidden w-full flex-col gap-[0.2rem]" role="tablist" aria-orientation="vertical" aria-label="章节">
           {{ range $i, $chapter := $chapters }}
             <button type="button"
                     data-transition-row data-page-wipe-element class="about-chapter-btn select-none"
@@ -100,7 +100,7 @@
                     aria-controls="about-panel-zh-{{ $i }}"
                     role="tab"
                     aria-selected="false">
-              {{ printf "%02d" (add $i 1) }} / {{ .title }}
+              {{ .title }}
             </button>
           {{ end }}
         </div>
@@ -116,7 +116,7 @@
                     aria-controls="about-panel-en-{{ $i }}"
                     role="tab"
                     aria-selected="{{ if eq $i 0 }}true{{ else }}false{{ end }}">
-              {{ printf "%02d" (add $i 1) }} / {{ .title }}
+              {{ .title }}
             </button>
           {{ end }}
         </div>
@@ -166,10 +166,10 @@
     {{ partial "legacy/lang-switch.html" (dict "mode" "about") }}
 
     <a href="{{ "privacy/" | relURL }}" data-page-wipe-control data-language-preference
-       aria-label="Privacy Policy"
+       aria-label="Privacy Notice"
        class="privacy-link meta-label col-start-11 col-span-2 inline-grid self-end justify-self-end pb-0.5 whitespace-nowrap text-right no-underline hover-short-color hover:text-color-black max-md:hidden">
       <span class="privacy-copyright col-start-1 row-start-1">© Astral Parade</span>
-      <span class="privacy-policy col-start-1 row-start-1" aria-hidden="true">Privacy Policy</span>
+      <span class="privacy-policy col-start-1 row-start-1" aria-hidden="true">Privacy Notice</span>
     </a>
 
     <button type="button" data-lang-switch data-about-lang data-transition-fade data-page-wipe-control aria-label="Switch to Chinese" class="flex flex-none cursor-pointer border-0 bg-transparent p-0 items-center gap-2 md:hidden select-none">

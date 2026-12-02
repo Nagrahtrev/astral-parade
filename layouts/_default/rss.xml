@@ -1,6 +1,13 @@
 {{- $pages := site.RegularPages -}}
 {{- if eq .Kind "home" -}}
-  {{- $pages = where $pages "Section" "blog" -}}
+  {{- $pages = partial "blog/sort-pages.html" (where $pages "Section" "blog") -}}
+{{- else if and (eq .Kind "section") (in (slice "blog" "discography") .Section) -}}
+  {{- $pages = where $pages "Section" .Section -}}
+  {{- if eq .Section "blog" -}}
+    {{- $pages = partial "blog/sort-pages.html" $pages -}}
+  {{- else if eq .Section "discography" -}}
+    {{- $pages = where $pages "Params.release_preview" "ne" true -}}
+  {{- end -}}
 {{- end -}}
 {{- $limit := site.Config.Services.RSS.Limit -}}
 {{- if gt $limit 0 -}}
@@ -23,8 +30,10 @@
     <managingEditor>{{ . }}</managingEditor>
     <webMaster>{{ . }}</webMaster>
     {{ end -}}
-    <atom:link href="{{ "index.xml" | absURL }}" rel="self" type="application/rss+xml" />
-    <copyright>Copyright &copy; {{ now.Format "2006" }} {{ site.Title }}</copyright>
+    {{ with .OutputFormats.Get "RSS" }}
+    <atom:link href="{{ .Permalink }}" rel="self" type="application/rss+xml" />
+    {{ end -}}
+    <copyright>Copyright © {{ now.Format "2006" }} {{ site.Title }}</copyright>
     {{- range $pages }}
     <item>
       <title>{{ .Title }}</title>
@@ -39,7 +48,7 @@
       {{ end -}}
       <description>{{ .Summary | html }}</description>
       {{- if site.Params.rssFullContent }}
-      <content:encoded><![CDATA[{{ .Content }}]]></content:encoded>
+      <content:encoded>{{ .Content | html }}</content:encoded>
       {{- end }}
     </item>
     {{- end }}

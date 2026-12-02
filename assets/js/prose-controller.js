@@ -1,18 +1,122 @@
 (function () {
 
 // ---- 行内间距 ----
-function initInlineSpacing() {
-    document.querySelectorAll('.article-content.prose :is(a, code, .tooltip)').forEach(element => {
-        if (element.closest('pre, .highlight, .chroma, .not-prose') || element.matches('.btn')) return;
-        const block = element.closest('p, li, h1, h2, h3, h4, h5, h6, td, th, dt, dd, .article-content.prose');
-        const preceding = document.createRange();
-        preceding.selectNodeContents(block);
-        preceding.setEndBefore(element);
-        const content = preceding.cloneContents();
-        const atStart = !content.textContent.trim()
-            && !content.querySelector('img, svg:not([data-prose-marker]), video, audio, iframe, input');
-        element.toggleAttribute('data-prose-start', atStart);
+const INLINE_SPACING_SELECTOR = ':is(a, code, .tooltip)';
+const INLINE_SPACING_BLOCK = 'p, li, h1, h2, h3, h4, h5, h6, td, th, dt, dd, .article-content.prose';
+const INLINE_ATOMIC_SELECTOR = 'img, svg:not([data-prose-marker]), video, audio, iframe, input';
+const INLINE_SKIP_SELECTOR = '.tooltip-box, [data-prose-marker], [data-page-wipe-line], [data-blog-wipe-line], [data-single-wipe-line], script, style';
+
+function findPreviousInlineContent(block, element) {
+    let current = element;
+    while (current && current !== block) {
+        let sibling = current.previousSibling;
+        while (sibling) {
+            if (sibling.nodeType === Node.TEXT_NODE) {
+                const index = sibling.textContent.search(/\S\s*$/);
+                if (index !== -1) return { kind: 'text', node: sibling, index };
+            } else if (sibling.nodeType === Node.ELEMENT_NODE) {
+                if (sibling.tagName === 'BR') return { kind: 'br' };
+                if (!sibling.hidden && !sibling.matches(INLINE_SKIP_SELECTOR)) {
+                    if (sibling.matches(INLINE_ATOMIC_SELECTOR)) return { kind: 'element', node: sibling };
+                    if (sibling.lastChild) {
+                        sibling = sibling.lastChild;
+                        continue;
+                    }
+                }
+            }
+            while (sibling && !sibling.previousSibling) {
+                sibling = sibling.parentNode;
+                if (sibling === current.parentNode || sibling === block) {
+                    sibling = null;
+                    break;
+                }
+            }
+            if (sibling) sibling = sibling.previousSibling;
+        }
+        current = current.parentNode;
+    }
+    return { kind: 'start' };
+}
+
+function firstVisibleInlineRect(element) {
+    const target = element.matches('.tooltip') ? (element.querySelector('.tooltip-trigger') || element) : element;
+    for (const rect of target.getClientRects()) {
+        if (rect.width > 0 && rect.height > 0) return rect;
+    }
+    return null;
+}
+
+function measurePreviousInlineRect(prev, range) {
+    if (prev.kind === 'element') {
+        const rect = prev.node.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0 ? rect : null;
+    }
+    range.setStart(prev.node, prev.index);
+    range.setEnd(prev.node, prev.index + 1);
+    const rects = Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0);
+    return rects.length ? rects[rects.length - 1] : null;
+}
+
+function isWrappedBelow(first, prevRect) {
+    if (first.top >= prevRect.bottom - 2) return true;
+    const prevMidY = (prevRect.top + prevRect.bottom) / 2;
+    return first.top >= prevMidY && first.left < prevRect.right - 2;
+}
+
+function syncInlineSpacing(scope = document) {
+    const targets = scope.closest?.('.article-content.prose')
+        ? scope.querySelectorAll(INLINE_SPACING_SELECTOR)
+        : scope.querySelectorAll(`.article-content.prose ${INLINE_SPACING_SELECTOR}`);
+    const range = document.createRange();
+    const softCandidates = [];
+
+    targets.forEach(element => {
+        if (element.closest('pre, .highlight, .chroma, .not-prose, .tooltip-box') || element.matches('.btn')) return;
+        const block = element.closest(INLINE_SPACING_BLOCK);
+        if (!block) return;
+        const prev = findPreviousInlineContent(block, element);
+        if (prev.kind === 'start' || prev.kind === 'br') {
+            element.setAttribute('data-prose-start', '');
+        } else {
+            element.removeAttribute('data-prose-start');
+            softCandidates.push({ element, prev });
+        }
     });
+
+    softCandidates.forEach(({ element, prev }) => {
+        const first = firstVisibleInlineRect(element);
+        if (!first) return;
+        const prevRect = measurePreviousInlineRect(prev, range);
+        if (!prevRect || !isWrappedBelow(first, prevRect)) return;
+        element.setAttribute('data-prose-start', '');
+        const afterFirst = firstVisibleInlineRect(element);
+        const afterPrev = measurePreviousInlineRect(prev, range);
+        if (afterFirst && afterPrev && !isWrappedBelow(afterFirst, afterPrev)) {
+            element.removeAttribute('data-prose-start');
+        }
+    });
+}
+
+function initInlineSpacing(articles) {
+    const signal = window.__pageAbort?.signal;
+    syncInlineSpacing();
+    if (typeof ResizeObserver !== 'function') return;
+    let frame = null;
+    const observer = new ResizeObserver(() => {
+        if (signal?.aborted || frame !== null) return;
+        frame = requestAnimationFrame(() => {
+            frame = null;
+            if (signal?.aborted) return;
+            articles.forEach(article => {
+                if (!article.querySelector('[data-page-wipe-line]')) syncInlineSpacing(article);
+            });
+        });
+    });
+    articles.forEach(article => observer.observe(article));
+    signal?.addEventListener('abort', () => {
+        if (frame !== null) cancelAnimationFrame(frame);
+        observer.disconnect();
+    }, { once: true });
 }
 
 // ---- 列表 ----
@@ -370,8 +474,8 @@ function collectProseWipeUnits(elements) {
                         layer.setAttribute('aria-hidden', 'true');
                         layer.inert = true;
                         Object.assign(layer.style, {
-                            position: 'absolute', left: `${clip.left - origin.left - host.clientLeft}px`,
-                            top: `${clip.top - origin.top - host.clientTop}px`, width: `${clip.right - clip.left}px`, height: `${clip.bottom - clip.top}px`,
+                            position: 'absolute', left: `${clip.left - origin.left - host.clientLeft + host.scrollLeft}px`,
+                            top: `${clip.top - origin.top - host.clientTop + host.scrollTop}px`, width: `${clip.right - clip.left}px`, height: `${clip.bottom - clip.top}px`,
                             overflow: 'hidden', pointerEvents: 'none', visibility: 'visible', zIndex: '-1', opacity: paint.opacity
                         });
                         const drawing = document.createElement('div');
@@ -614,7 +718,7 @@ function collectProseWipeUnits(elements) {
                 layer.setAttribute('aria-hidden', 'true');
                 layer.inert = true;
                 Object.assign(layer.style, {
-                    position: 'absolute', left: `${clip.left - origin.left - host.clientLeft}px`, top: `${clip.top - origin.top - host.clientTop}px`,
+                    position: 'absolute', left: `${clip.left - origin.left - host.clientLeft + host.scrollLeft}px`, top: `${clip.top - origin.top - host.clientTop + host.scrollTop}px`,
                     width: `${Math.max(0, clip.right - clip.left)}px`, height: `${Math.max(0, clip.bottom - clip.top)}px`,
                     overflow: 'hidden', pointerEvents: 'none', visibility: 'visible', zIndex: '-1'
                 });
@@ -809,7 +913,25 @@ function collectProseWipeUnits(elements) {
     function visitMermaid(wrapper) {
         const scroller = wrapper.matches('.mermaid') ? wrapper : wrapper.querySelector('.mermaid');
         const svg = scroller?.querySelector(':scope > svg');
-        if (!svg) return atomic(wrapper, 'media');
+        if (!svg || wrapper.hasAttribute('data-mermaid-pending') || wrapper.hasAttribute('data-mermaid-loading')) {
+            units.push({
+                element: wrapper, type: 'structure', mode: 'structure',
+                prepare(registerCleanup, host, visibleWindow, registerProgress) {
+                    const { style } = wrapper;
+                    const opacity = Number(getComputedStyle(wrapper).opacity);
+                    const saved = ['visibility', 'opacity'].map(property =>
+                        [property, style.getPropertyValue(property), style.getPropertyPriority(property)]);
+                    registerCleanup(() => saved.forEach(([property, value, priority]) => {
+                        if (value) style.setProperty(property, value, priority);
+                        else style.removeProperty(property);
+                    }));
+                    registerProgress(progress => style.setProperty('opacity', opacity * progress, 'important'));
+                    style.setProperty('visibility', 'visible', 'important');
+                    return [];
+                }
+            });
+            return;
+        }
         units.push({
             element: wrapper, type: 'media', mode: 'mermaid',
             prepare(registerCleanup, host, visibleWindow, { incoming, group, range, stripes }) {
@@ -991,6 +1113,7 @@ function collectProseWipeUnits(elements) {
         if (element.matches('.mermaid-wrapper, .mermaid')) return visitMermaid(element);
         if (element.matches('picture, img, video, audio, iframe, svg')) return atomic(element, 'media');
         if (element.matches('.highlight, .chroma, pre')) return visitCode(element);
+        if (element.matches('hr') && element.closest('.about-chapter-content')) return units.push(structureUnit(element, [element], 'Hr'));
         if (element.matches('[data-prose-table-scroll], table')) return visitTable(element);
         if (element.matches('ol, ul')) return visitList(element);
         if (element.matches(`${blockTags}, ${shortcodeSpan}`)) return addText(element, Array.from(element.childNodes), type);
@@ -1061,18 +1184,6 @@ function initTooltips() {
             box.style.setProperty('top', (topTarget - tooltipRect.top) + 'px', 'important');
         }
         box.style.transform = 'none';
-
-        if (window.location.search.indexOf('tooltip-debug=1') !== -1) {
-            console.log('[tooltip]', {
-                triggerFirstLineLeft: triggerRect.left,
-                triggerWidth: triggerRect.width,
-                tooltipFirstLineLeft: tooltipRect.left,
-                boxWidth: boxWidth,
-                vw: vw,
-                leftTarget: leftTarget,
-                boxLeft: box.style.left,
-            });
-        }
     }
 
     function repositionAll() {
@@ -1301,6 +1412,7 @@ function initTabs() {
                 panel.classList.remove('active');
                 if (panel.getAttribute('data-tab') === index) {
                     panel.classList.add('active');
+                    syncInlineSpacing(panel);
                 }
             });
         }, { signal: window.__pageAbort?.signal });
@@ -1328,6 +1440,7 @@ function initAccordions() {
                 header.setAttribute('aria-expanded', 'true');
                 header.classList.add('active');
                 content.hidden = false;
+                syncInlineSpacing(content);
             }
         }, { signal: window.__pageAbort?.signal });
     });
@@ -1362,6 +1475,8 @@ function initImageLightbox() {
     let mermaidPreview = null;
     let mermaidPointer = null;
     let mermaidSize = null;
+    const shell = document.querySelector('.site-shell');
+    let modalState = null;
 
     function clearPreview() {
         mermaidPreview?.remove();
@@ -1378,7 +1493,7 @@ function initImageLightbox() {
         mermaidPreview.style.height = `${mermaidSize.height * fit}px`;
     }
 
-    function openMermaid(svg) {
+    function openMermaid(svg, trigger) {
         let viewBox = svg.viewBox.baseVal;
         if (!viewBox.width || !viewBox.height) viewBox = svg.getBBox();
         if (!viewBox.width || !viewBox.height) return;
@@ -1413,6 +1528,8 @@ function initImageLightbox() {
         clone.style.setProperty('display', 'block', 'important');
         const preview = document.createElement('div');
         preview.className = 'article-content prose hover-short-transform pointer-events-none select-none';
+        preview.setAttribute('aria-hidden', 'true');
+        clone.querySelectorAll('a, [tabindex]').forEach(node => node.setAttribute('tabindex', '-1'));
         preview.style.backgroundColor = 'var(--my-color-paper)';
         preview.style.flexShrink = '0';
         const diagram = document.createElement('div');
@@ -1421,7 +1538,7 @@ function initImageLightbox() {
         diagram.style.height = '100%';
         diagram.append(clone);
         preview.append(diagram);
-        open('', '');
+        open('', '', trigger, 'Diagram preview');
         lightboxImg.hidden = true;
         container.append(preview);
         mermaidPreview = preview;
@@ -1431,7 +1548,23 @@ function initImageLightbox() {
         applyTransform();
     }
 
-    function open(src, alt) {
+    const scrollLayout = () => `${window.matchMedia('(width < 48rem)').matches}:${!!window.siteShortViewport?.active}`;
+
+    function open(src, alt, trigger, label = 'Image preview') {
+        if (modalState) return;
+        modalState = {
+            trigger,
+            inert: shell?.hasAttribute('inert'),
+            ariaHidden: shell?.getAttribute('aria-hidden'),
+            scrollX: window.scrollX,
+            scrollY: window.scrollY,
+            scrollLayout: scrollLayout(),
+            overflow: [document.documentElement, document.body].map(element => ({
+                element,
+                value: element.style.getPropertyValue('overflow'),
+                priority: element.style.getPropertyPriority('overflow')
+            }))
+        };
         clearTimeout(closeTimer);
         resetGesture();
         clearPreview();
@@ -1445,19 +1578,39 @@ function initImageLightbox() {
         updateCursor();
         lightbox.classList.remove('opacity-0', 'invisible', 'pointer-events-none');
         lightbox.classList.add('opacity-100', 'visible', 'pointer-events-auto');
+        lightbox.setAttribute('aria-label', label);
+        lightbox.removeAttribute('aria-hidden');
+        closeBtn.tabIndex = 0;
         document.documentElement.style.overflow = 'hidden';
         document.body.style.overflow = 'hidden';
+        closeBtn.focus({ preventScroll: true });
+        shell?.setAttribute('inert', '');
+        shell?.setAttribute('aria-hidden', 'true');
         document.dispatchEvent(new CustomEvent('astral:article-scroll-stop'));
     }
 
-    function close() {
+    function close(restoreFocus = true) {
+        if (!modalState) return;
+        const { trigger, inert, ariaHidden, overflow, scrollX, scrollY, scrollLayout: savedLayout } = modalState;
+        modalState = null;
         resetGesture();
         clearTimeout(closeTimer);
         lightbox.classList.remove('opacity-100', 'visible', 'pointer-events-auto');
         lightbox.classList.add('opacity-0');
-        document.documentElement.style.overflow = '';
-        document.body.style.overflow = '';
+        closeBtn.tabIndex = -1;
+        if (document.activeElement === closeBtn) closeBtn.blur();
+        lightbox.setAttribute('aria-hidden', 'true');
+        shell?.toggleAttribute('inert', inert);
+        if (ariaHidden === null) shell?.removeAttribute('aria-hidden');
+        else if (shell) shell.setAttribute('aria-hidden', ariaHidden);
+        overflow.forEach(({ element, value, priority }) => element.style.setProperty('overflow', value, priority));
         document.dispatchEvent(new CustomEvent('astral:article-scroll-start'));
+        if (restoreFocus && savedLayout === scrollLayout() && (window.scrollX !== scrollX || window.scrollY !== scrollY)) {
+            window.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
+        }
+        if (restoreFocus && trigger?.isConnected && !trigger.closest('[inert], [hidden], [aria-hidden="true"]')) {
+            trigger.focus({ preventScroll: true });
+        }
         closeTimer = setTimeout(() => {
             lightbox.classList.add('invisible', 'pointer-events-none');
             lightboxImg.src = '';
@@ -1496,17 +1649,57 @@ function initImageLightbox() {
     }
 
     document.querySelectorAll('.article-content.prose img').forEach(img => {
-        if (img.closest('a') || img.closest('.youtube-embed')) return;
-        img.addEventListener('click', (e) => {
+        if (img.closest('a, button, [role="button"], .youtube-embed')) return;
+        img.tabIndex = 0;
+        img.setAttribute('role', 'button');
+        img.setAttribute('aria-haspopup', 'dialog');
+        img.setAttribute('aria-label', img.alt.trim() ? `Preview image: ${img.alt}` : 'Preview image');
+        const activate = e => {
             e.stopPropagation();
             window.finishPageEntrance?.();
-            open(img.src, img.alt);
+            open(img.src, img.alt, img);
+        };
+        img.addEventListener('click', activate, { signal: pageSignal });
+        img.addEventListener('keydown', e => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (!e.repeat) activate(e);
         }, { signal: pageSignal });
     });
 
     const article = document.querySelector('[data-blog-single-frame] .article-content.prose');
+    const mermaidSvgFrom = target => {
+        const diagram = target?.closest?.('.mermaid');
+        return diagram ? diagram.querySelector(':scope > svg') : null;
+    };
+    article?.querySelectorAll('.mermaid-wrapper').forEach(wrapper => {
+        const diagram = wrapper.querySelector('.mermaid');
+        if (!diagram) return;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:z-10 focus-visible:bg-color-paper';
+        button.textContent = 'Preview diagram';
+        button.lang = 'en';
+        button.setAttribute('aria-haspopup', 'dialog');
+        diagram.before(button);
+        const sync = () => { button.hidden = !diagram.querySelector('svg'); };
+        sync();
+        const observer = new MutationObserver(sync);
+        observer.observe(diagram, { childList: true });
+        button.addEventListener('click', () => {
+            const svg = diagram.querySelector('svg');
+            if (!svg) return;
+            window.finishPageWipe?.();
+            openMermaid(svg, button);
+        }, { signal: pageSignal });
+        pageSignal?.addEventListener('abort', () => {
+            observer.disconnect();
+            button.remove();
+        }, { once: true });
+    });
     article?.addEventListener('pointerdown', e => {
-        const svg = e.target.closest?.('.mermaid svg');
+        const svg = e.target.closest?.('a') ? null : mermaidSvgFrom(e.target);
         mermaidPointer = svg ? { svg, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, scroll: svg.closest('.mermaid').scrollLeft } : null;
     }, { signal: pageSignal });
     article?.addEventListener('pointermove', e => {
@@ -1516,15 +1709,15 @@ function initImageLightbox() {
     }, { signal: pageSignal });
     article?.addEventListener('pointercancel', () => { mermaidPointer = null; }, { signal: pageSignal });
     article?.addEventListener('click', e => {
-        const svg = e.target.closest?.('.mermaid svg');
-        if (!svg || e.target.closest('a') || !mermaidPointer || mermaidPointer.svg !== svg) return;
+        const svg = e.target.closest?.('a') ? null : mermaidSvgFrom(e.target);
+        if (!svg || !mermaidPointer || mermaidPointer.svg !== svg) return;
         const moved = mermaidPointer.moved || Math.hypot(e.clientX - mermaidPointer.x, e.clientY - mermaidPointer.y) > 5;
         const scrolled = svg.closest('.mermaid').scrollLeft !== mermaidPointer.scroll;
         mermaidPointer = null;
         if (moved || scrolled) return;
         e.stopPropagation();
         window.finishPageWipe?.();
-        openMermaid(svg);
+        openMermaid(svg, null);
     }, { signal: pageSignal });
 
      
@@ -1551,7 +1744,14 @@ function initImageLightbox() {
 
      
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && lightbox.classList.contains('opacity-100')) close();
+        if (!modalState || (e.key !== 'Escape' && e.key !== 'Tab')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.key === 'Escape') close();
+        else closeBtn.focus({ preventScroll: true });
+    }, { capture: true, signal: pageSignal });
+    document.addEventListener('focusin', e => {
+        if (modalState && e.target !== closeBtn) closeBtn.focus({ preventScroll: true });
     }, { signal: pageSignal });
 
      
@@ -1699,13 +1899,9 @@ function initImageLightbox() {
         applyTransform();
     }, { signal: pageSignal });
     pageSignal?.addEventListener('abort', () => {
+        close(false);
         resetGesture();
         clearTimeout(closeTimer);
-        if (lightbox.classList.contains('opacity-100')) {
-            document.documentElement.style.overflow = '';
-            document.body.style.overflow = '';
-            document.dispatchEvent(new CustomEvent('astral:article-scroll-start'));
-        }
         lightbox.classList.remove('opacity-100', 'visible', 'pointer-events-auto');
         lightbox.classList.add('opacity-0', 'invisible', 'pointer-events-none');
         lightboxImg.src = '';
@@ -1714,25 +1910,30 @@ function initImageLightbox() {
 }
 
 window.pageReady(() => {
-    document.querySelectorAll('.about-chapter-content > :is(table, blockquote)').forEach(element => {
+    document.querySelectorAll('.about-chapter-content > :is(table, blockquote, hr)').forEach(element => {
         element.__collectWipeUnits = () => collectProseWipeUnits([element]);
     });
     const articles = document.querySelectorAll('.article-content.prose');
     if (!articles.length) return;
-    initInlineSpacing();
     initProseLists();
     initProseTables();
     initTooltips();
     initTabs();
     initAccordions();
+    initInlineSpacing(articles);
     initImageLightbox();
     articles.forEach(article => {
-        article.__collectWipeUnits = () => collectProseWipeUnits(article.children);
+        article.__collectWipeUnits = () => {
+            syncInlineSpacing(article);
+            return collectProseWipeUnits(article.children);
+        };
     });
 
      
     if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(() => {
+            if (window.__pageAbort?.signal.aborted) return;
+            syncInlineSpacing();
             const tooltips = document.querySelectorAll('.article-content.prose .tooltip');
             if (tooltips.length && repositionTooltips) {
                 repositionTooltips();

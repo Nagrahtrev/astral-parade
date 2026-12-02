@@ -1,5 +1,13 @@
 {{ $current := . }}
 {{ $menu := where site.Menus.main "URL" "ne" "/" }}
+{{ $menuActive := slice }}
+{{ range $item := $menu }}
+  {{ $isActive := or ($current.IsMenuCurrent "main" $item) ($current.HasMenuCurrent "main" $item) (strings.HasPrefix $current.RelPermalink $item.URL) }}
+  {{ if and (eq $item.URL "/blog/") (in (slice "blog" "tag" "category" "year") $current.Type) }}
+    {{ $isActive = true }}
+  {{ end }}
+  {{ $menuActive = $menuActive | append $isActive }}
+{{ end }}
 
 {{/* ============================================================
      header
@@ -29,16 +37,8 @@
         {{ partial "shared/privacy-lang-switch.html" $current }}
       {{ end }}
       <nav class="flex items-center gap-[18px] md:gap-[40px] text-[11px] font-medium uppercase tracking-[0.18em] text-color-black/50" aria-label="Primary">
-        {{ range $item := $menu }}
-          {{ $isActive := false }}
-          {{ if eq $item.URL "/" }}
-            {{ $isActive = $current.IsHome }}
-          {{ else }}
-            {{ $isActive = or ($current.IsMenuCurrent "main" $item) ($current.HasMenuCurrent "main" $item) (strings.HasPrefix $current.RelPermalink $item.URL) }}
-            {{ if and (eq $item.URL "/blog/") (in (slice "blog" "tag" "category" "year") $current.Type) }}
-              {{ $isActive = true }}
-            {{ end }}
-          {{ end }}
+        {{ range $index, $item := $menu }}
+          {{ $isActive := index $menuActive $index }}
 
           <a href="{{ $item.URL }}" class="relative no-underline select-none transition-colors hover-short-color {{ if $isActive }}text-color-black{{ else }}text-color-black/50{{ end }}" {{ if $isActive }}aria-current="page"{{ end }}>
             {{ $item.Name }}
@@ -91,16 +91,8 @@
     */}}
 
     <nav data-mobile-nav class="optical-center flex min-h-min flex-1 flex-col justify-center gap-[40px] px-6 select-none" aria-label="Primary">
-      {{ range $item := $menu }}
-        {{ $isActive := false }}
-        {{ if eq $item.URL "/" }}
-          {{ $isActive = $current.IsHome }}
-        {{ else }}
-          {{ $isActive = or ($current.IsMenuCurrent "main" $item) ($current.HasMenuCurrent "main" $item) (strings.HasPrefix $current.RelPermalink $item.URL) }}
-          {{ if and (eq $item.URL "/blog/") (in (slice "blog" "tag" "category" "year") $current.Type) }}
-            {{ $isActive = true }}
-          {{ end }}
-        {{ end }}
+      {{ range $index, $item := $menu }}
+        {{ $isActive := index $menuActive $index }}
 
         <a href="{{ $item.URL }}"
            class="mobile-menu-link{{ if $isActive }} is-active{{ end }}"

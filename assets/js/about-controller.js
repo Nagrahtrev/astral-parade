@@ -67,7 +67,37 @@ window.pageReady(() => {
             };
         });
     }
+    frame.querySelectorAll('.about-chapter-content ul > li').forEach(item => {
+        item.__prepareWipeDecoration = (_template, _bounds, registerCleanup) => {
+            const marker = getComputedStyle(item, '::before');
+            const width = parseFloat(marker.width);
+            const height = parseFloat(marker.height);
+            if (!width || !height || marker.content === 'none' || marker.display === 'none') return null;
+            const dot = document.createElement('span');
+            dot.setAttribute('data-about-list-dot-structure', '');
+            dot.setAttribute('aria-hidden', 'true');
+            dot.inert = true;
+            Object.assign(dot.style, {
+                position: 'absolute',
+                top: marker.top,
+                left: marker.left,
+                width: marker.width,
+                height: marker.height,
+                borderRadius: marker.borderRadius,
+                backgroundColor: marker.backgroundColor,
+                transform: marker.transform,
+                opacity: marker.opacity,
+                pointerEvents: 'none',
+                visibility: 'visible'
+            });
+            item.append(dot);
+            registerCleanup(() => dot.remove());
+            return dot;
+        };
+    });
     const mobile = window.matchMedia('(width < 48rem)');
+    const shortViewport = window.siteShortViewport;
+    const isDesktopShort = () => !mobile.matches && !!shortViewport?.isDesktop;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const paused = new Set(document.body.classList.contains('mobile-menu-open') ? ['menu'] : []);
     const listenerOptions = pageSignal ? { signal: pageSignal } : {};
@@ -78,6 +108,20 @@ window.pageReady(() => {
     let operation = null;
     let wheelBurst = null;
     let hasWheeled = false;
+    let readerSnapshot = { top: 0, anchor: null };
+
+    function captureReaderReading() {
+        if (!shortViewport || operation || paused.size) return;
+        if (currentView === 'intro') {
+            readerSnapshot = shortViewport.captureReadingAnchor(views[0], views[0].firstElementChild, shortViewport.active);
+            return;
+        }
+        const top = shortViewport.active ? 0 : reader.getBoundingClientRect().top;
+        const panel = mobile.matches ? chapterPanels.find(panel => panel.classList.contains('is-active')
+            && panel.getBoundingClientRect().bottom > top) : activePanel();
+        const container = panel?.querySelector('.about-chapter-content');
+        readerSnapshot = shortViewport.captureReadingAnchor(reader, container, shortViewport.active);
+    }
 
     const activeView = () => views.find(view => view.dataset.aboutView === currentView);
     const activePanel = () => chapterPanels.find(panel => panel.dataset.chapterLang === currentLang
@@ -129,9 +173,10 @@ window.pageReady(() => {
             const active = button === activeButton();
             button.classList.toggle('is-active', active);
             button.setAttribute('aria-selected', String(active));
-            button.tabIndex = active ? 0 : -1;
+            button.tabIndex = !mobile.matches && button.dataset.chapterLang === currentLang ? 0 : -1;
         });
         chapterLabel.textContent = activeButton()?.dataset.title || '';
+        chapterLabel.lang = currentLang === 'zh' ? 'zh-CN' : 'en';
         directory.inert = mobile.matches;
         reader.inert = false;
         reader.tabIndex = mobile.matches ? 0 : -1;
@@ -236,10 +281,12 @@ window.pageReady(() => {
         if (name === currentView) return;
         changeContent(() => {
             currentView = name;
+            readerSnapshot = { top: 0, anchor: null };
+            if (shortViewport?.active) shortViewport.resetScroll();
         }, () => mobile.matches ? [activeView()] : rowsForView(activeView()), null, 0, true);
     }
 
-    function showChapter(index, keyboard = false) {
+    function showChapter(index) {
         if (mobile.matches || !canInteract()) return;
         cancelTransition();
         const total = chapterPanels.filter(panel => panel.dataset.chapterLang === currentLang).length;
@@ -249,9 +296,11 @@ window.pageReady(() => {
         changeContent(() => {
             currentChapter = nextChapter;
             reader.scrollTop = 0;
+            readerSnapshot = { top: 0, anchor: null };
+            if (shortViewport?.active) shortViewport.resetScroll();
             chapterOffset = 1 - chapterOffset;
         }, () => [...rowsForView(activePanel()), chapterLabel.closest('[data-transition-row]')],
-        keyboard ? activeButton : null, offset, () => reader);
+         null, offset, () => reader);
     }
 
     function setLanguage() {
@@ -269,7 +318,9 @@ window.pageReady(() => {
             reader.scrollTop = 0;
             directory.scrollTop = 0;
             views[0].scrollTop = 0;
-            if (currentView === 'intro') shell.scrollTop = 0;
+            readerSnapshot = { top: 0, anchor: null };
+            if (shortViewport?.active) shortViewport.resetScroll();
+            else if (currentView === 'intro') shell.scrollTop = 0;
         }, () => mobile.matches ? [activeView()] : rowsForView(activeView()),
         focusInDirectory ? activeButton : null, 0, true);
     }
@@ -302,7 +353,7 @@ window.pageReady(() => {
     }
 
     shell.addEventListener('wheel', event => {
-        if (mobile.matches || currentView !== 'details' || !canInteract() || operation) return;
+        if (mobile.matches || isDesktopShort() || currentView !== 'details' || !canInteract() || operation) return;
         const target = event.target?.nodeType === 3 ? event.target.parentElement : event.target;
         if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
             || !event.cancelable || window.getSelection?.()?.isCollapsed === false) return;
@@ -341,6 +392,7 @@ window.pageReady(() => {
         if (!button || mobile.matches || event.defaultPrevented) return;
         const buttons = chapterButtons.filter(item => item.dataset.chapterLang === currentLang);
         const index = buttons.indexOf(button);
+        if (index < 0) return;
         let next;
         if (event.key === 'ArrowDown' || event.key === 'ArrowRight') next = (index + 1) % buttons.length;
         else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') next = (index + buttons.length - 1) % buttons.length;
@@ -350,8 +402,7 @@ window.pageReady(() => {
         window.finishPageEntrance?.();
         if (!canInteract()) return;
         event.preventDefault();
-        clearWheel();
-        showChapter(next, true);
+        buttons[next].focus({ preventScroll: true });
     }, listenerOptions);
 
     frame.addEventListener('keydown', event => {
@@ -372,6 +423,27 @@ window.pageReady(() => {
             cancelTransition();
         } else paused.delete(event.detail.reason);
     }, listenerOptions);
+
+    reader.addEventListener('scroll', () => {
+        if (!shortViewport?.active && currentView === 'details') captureReaderReading();
+    }, { ...listenerOptions, passive: true });
+    views[0].addEventListener('scroll', () => {
+        if (!shortViewport?.active && currentView === 'intro') captureReaderReading();
+    }, { ...listenerOptions, passive: true });
+    window.addEventListener('scroll', () => {
+        if (shortViewport?.active) captureReaderReading();
+    }, { ...listenerOptions, passive: true });
+    shortViewport?.onChange(() => {
+        clearWheel();
+        cancelTransition();
+        if (!mobile.matches && currentView === 'details') {
+            const panel = readerSnapshot.anchor?.element.closest('[data-about-chapter-panel]');
+            if (panel) currentChapter = Number(panel.dataset.aboutChapterPanel);
+        }
+        syncState();
+        shortViewport.restoreReadingAnchor(currentView === 'intro' ? views[0] : reader, readerSnapshot, shortViewport.active);
+        captureReaderReading();
+    }, pageSignal);
 
     mobile.addEventListener('change', () => {
         clearWheel();

@@ -15,6 +15,8 @@
     }
 
     const mobilePage = window.matchMedia('(width < 48rem)');
+    const desktopShortQuery = window.matchMedia('(min-width: 48rem) and (height < 42rem)');
+    const mobileShortQuery = window.matchMedia('(width < 48rem) and (height < 30rem)');
     const headerNavSelector = '.site-header nav, #mobile-menu-dropdown :is(nav, [data-mobile-menu-home])';
     const backListSelector = '[data-blog-list-frame], [data-disco-list-frame]';
     const pagerWipeSelector = '.pager, .page-btn, .nav-btn, .pager-arrow, [data-single-desktop-nav], [data-single-mobile-nav], [data-disco-list-nav]';
@@ -77,6 +79,54 @@
         }
     }
 
+    function captureReadingAnchor(scroller, container, fromDocument = false) {
+        const owner = fromDocument ? document.scrollingElement : scroller;
+        if (!owner || owner.scrollTop <= 0) return { top: 0, anchor: null };
+        const topEdge = fromDocument ? 0 : scroller.getBoundingClientRect().top;
+        const blocks = container ? Array.from(container.children).filter(child => child.offsetHeight > 0) : [];
+        const target = blocks.find(child => child.getBoundingClientRect().bottom > topEdge);
+        return {
+            top: owner.scrollTop,
+            anchor: target ? { element: target, relativeTop: target.getBoundingClientRect().top - topEdge } : null
+        };
+    }
+
+    function restoreReadingAnchor(scroller, snapshot, toDocument = false) {
+        if (!snapshot || snapshot.top <= 0) return;
+        const owner = toDocument ? document.scrollingElement : scroller;
+        if (!owner) return;
+        const max = Math.max(0, owner.scrollHeight - owner.clientHeight);
+        let destination = snapshot.top;
+        if (snapshot.anchor?.element?.isConnected) {
+            const topEdge = toDocument ? 0 : scroller.getBoundingClientRect().top;
+            destination = owner.scrollTop + snapshot.anchor.element.getBoundingClientRect().top - topEdge - snapshot.anchor.relativeTop;
+        }
+        const clamped = Math.max(0, Math.min(max, destination));
+        restoreScrollPosition(owner, { left: owner.scrollLeft, top: clamped, behavior: 'instant' });
+        if (!toDocument && document.scrollingElement && document.scrollingElement.scrollTop !== 0) {
+            restoreScrollPosition(document.scrollingElement, { left: 0, top: 0, behavior: 'instant' });
+        }
+    }
+
+    const shortViewport = {
+        desktop: desktopShortQuery,
+        mobile: mobileShortQuery,
+        get isDesktop() { return desktopShortQuery.matches; },
+        get isMobile() { return mobileShortQuery.matches; },
+        get active() { return desktopShortQuery.matches || mobileShortQuery.matches; },
+        onChange(listener, signal) {
+            desktopShortQuery.addEventListener('change', listener, signal ? { signal } : undefined);
+            mobileShortQuery.addEventListener('change', listener, signal ? { signal } : undefined);
+        },
+        resetScroll() {
+            if (document.scrollingElement) restoreScrollPosition(document.scrollingElement, { left: 0, top: 0, behavior: 'instant' });
+            else window.scrollTo(0, 0);
+        },
+        captureReadingAnchor,
+        restoreReadingAnchor
+    };
+    window.siteShortViewport = shortViewport;
+
     const SPA_TRANSIENT_CLASSES = new Set([
         'page-loading',
         'page-leaving',
@@ -111,7 +161,9 @@
     ].join(',');
 
     function syncPageHead(nextDocument) {
-        document.title = nextDocument.title;
+        document.title = window.formatPageTitle
+            ? window.formatPageTitle(nextDocument.title)
+            : nextDocument.title;
         document.head.querySelectorAll(SPA_HEAD_SELECTORS).forEach((node) => node.remove());
         nextDocument.head.querySelectorAll(SPA_HEAD_SELECTORS).forEach((node) => {
             document.head.appendChild(node.cloneNode(true));
@@ -323,6 +375,7 @@
         }
 
         function clearEntrance() {
+            const wasLoading = body.classList.contains('page-loading');
             clearPaginationPersist();
             clearTimeout(enterTimer);
             enterTimer = null;
@@ -348,6 +401,7 @@
             document.querySelectorAll('.header-entering, .nav-entering').forEach((element) => {
                 element.classList.remove('header-entering', 'nav-entering');
             });
+            if (wasLoading) document.dispatchEvent(new Event('site:entrance-settled'));
         }
 
         mainContent.addEventListener('site:page-interaction', (event) => {
@@ -662,10 +716,12 @@
                     const owners = [surface, ...surface.querySelectorAll('[data-reader-scroll], [data-article-scroll], [data-single-desktop-slide], [data-single-mobile-main], [data-single-mobile-slide], [data-single-mobile-scroll], [data-single-mobile-note-scroll], [data-page-wipe-content], [data-disco-list-viewport]')];
                     if (prosePage) owners.push(...surface.querySelectorAll('[data-prose-table-scroll], [data-reader-code-scroll], .mermaid'));
                     if (batch) owners.push(surface.closest('.site-shell'));
-                    const positions = new Map(owners.map(owner => [owner, { top: owner.scrollTop, left: owner.scrollLeft }]));
-                    (batch ? window : surface).addEventListener('scroll', event => {
-                        const position = positions.get(event.target);
-                        if (position && (position.top !== event.target.scrollTop || (prosePage && position.left !== event.target.scrollLeft))) settle();
+                    if (shortViewport.active && document.scrollingElement) owners.push(document.scrollingElement);
+                    const positions = new Map(owners.filter(Boolean).map(owner => [owner, { top: owner.scrollTop, left: owner.scrollLeft }]));
+                    (batch || shortViewport.active ? window : surface).addEventListener('scroll', event => {
+                        const owner = event.target === document ? document.scrollingElement : event.target;
+                        const position = positions.get(owner);
+                        if (position && (position.top !== owner.scrollTop || (prosePage && position.left !== owner.scrollLeft))) settle();
                     }, { capture: true, passive: true, signal });
                 }
                 const blocks = menu ? Array.from(surface.querySelectorAll('.mobile-menu-link, [data-mobile-menu-home]')) : blog
@@ -756,12 +812,12 @@
                     let bottom = innerHeight;
                     let left = 0;
                     let right = innerWidth;
-                    for (let owner = element.parentElement; owner && owner !== surface; owner = owner.parentElement) {
+                    for (let owner = element.parentElement; owner; owner = owner === surface ? null : owner.parentElement) {
                         if (!clipOwners.has(owner)) {
                             let clip = null;
                             const style = getComputedStyle(owner);
                             const clipsY = /^(auto|scroll|hidden|clip)$/.test(style.overflowY);
-                            const clipsX = prosePage && /^(auto|scroll|hidden|clip)$/.test(style.overflowX);
+                            const clipsX = (prosePage || owner === surface) && /^(auto|scroll|hidden|clip)$/.test(style.overflowX);
                             if (clipsY || clipsX) {
                                 const bounds = owner.getBoundingClientRect();
                                 clip = prosePage ? {
@@ -769,7 +825,12 @@
                                     bottom: clipsY ? bounds.top + owner.clientTop + owner.clientHeight : Infinity,
                                     left: clipsX ? bounds.left + owner.clientLeft : -Infinity,
                                     right: clipsX ? bounds.left + owner.clientLeft + owner.clientWidth : Infinity
-                                } : bounds;
+                                } : {
+                                    top: bounds.top + owner.clientTop,
+                                    bottom: bounds.top + owner.clientTop + owner.clientHeight,
+                                    left: bounds.left + owner.clientLeft,
+                                    right: bounds.left + owner.clientLeft + owner.clientWidth
+                                };
                             }
                             clipOwners.set(owner, clip);
                         }
@@ -918,8 +979,8 @@
                     const inlineText = proseUnit ? proseUnit.mode === 'lines' : ((single && block.matches('p, h1, h2, h3, h4, h5, h6'))
                         || (batch && block.matches('span, p, h1, h2, h3, h4, h5, h6')) || tocLink || aboutList) && block.childElementCount > 0
                         && !block.querySelector(aboutList
-                            ? ':not(ol, ul, li, a, em, strong, b, i, s, span, code, br), [id], [role], [tabindex], [contenteditable]'
-                            : ':not(a, em, strong, b, i, s, span, code, br), [id], [role], [tabindex], [contenteditable]')
+                            ? ':not(ol, ul, li, a, em, strong, b, i, s, del, span, code, br), [id], [role], [tabindex], [contenteditable]'
+                            : ':not(a, em, strong, b, i, s, del, span, code, br), [id], [role], [tabindex], [contenteditable]')
                         && !Array.from(block.querySelectorAll('*')).some(element =>
                             Array.from(element.attributes).some(attribute => /^(data-|on)/.test(attribute.name)
                                 && !(batch && /^data-disco-(title|single-line)$/.test(attribute.name))));
@@ -983,7 +1044,7 @@
                         if (menu) Object.assign(block.style, { transition: 'none', color: 'transparent', visibility: 'visible' });
                     }
                     const template = proseUnit ? proseUnit.render() : inPlace ? block.cloneNode(true) : block;
-                    if (inlineText && inPlace && block.__prepareWipeDecoration) {
+                    if (inPlace && block.__prepareWipeDecoration) {
                         const layer = block.__prepareWipeDecoration(template, bounds, restore => figureRestores.push(restore));
                         if (layer) structureTargets.push(layer);
                     }
@@ -1087,12 +1148,6 @@
                         top: rects.length ? Math.min(...rects.map(rect => rect.top)) - bounds.top - margin : 0,
                         bottom: rects.length ? Math.max(...rects.map(rect => rect.bottom)) - bounds.top + margin : bounds.height
                     });
-                    if (element.matches('[data-single-mobile-listen] > a')) {
-                        const icon = element.querySelector(':scope > :is(svg, .meta-label)')?.getBoundingClientRect();
-                        if (icon?.height) {
-                            scanBounds.set(element, { height: bounds.height, top: icon.top - bounds.top, bottom: icon.bottom - bounds.top });
-                        }
-                    }
                     if (element.matches('[data-disco-pagination]')) {
                         const markers = element.querySelector('[data-disco-pagination-markers]')?.getBoundingClientRect();
                         if (markers?.height) {
@@ -1360,12 +1415,14 @@
             const timer = setTimeout(() => {
                 if (enterTimer !== timer) return;
                 enterTimer = null;
+                const wasLoading = body.classList.contains('page-loading');
                 body.classList.remove('page-loading', 'page-transition-ready');
                 clearPaginationPersist();
                 body.removeAttribute('data-preserve-lang-switch');
                 body.removeAttribute('data-preserve-back');
                 mainContent.querySelectorAll('[data-404-wipe-shown]').forEach(element => element.removeAttribute('data-404-wipe-shown'));
                 mainContent.querySelector('[data-blog-page-wipe]')?.removeAttribute('data-blog-wipe-local');
+                if (wasLoading) document.dispatchEvent(new Event('site:entrance-settled'));
             }, PAGE_READY_CLEANUP_MS);
             enterTimer = timer;
         }
@@ -1798,6 +1855,13 @@
             checkLoad();
 
             const entryNavigation = navigation;
+            const restoredBeforeEntrance = shortViewport.active;
+            if (restoredBeforeEntrance) {
+                const shell = mainContent.closest('.site-shell');
+                if (shell && shell.scrollTop) shell.scrollTop = 0;
+                if (document.scrollingElement) restoreScrollPosition(document.scrollingElement, { left: 0, top: restoreScroll, behavior: 'instant' });
+                else window.scrollTo(0, restoreScroll);
+            }
             const entrance = sequentialHome ? startDocumentEntry(true) : prepareRows();
 
             if (reducedMotion.matches) {
@@ -1806,8 +1870,10 @@
                 if (state.switches.length) queuePageFrame(() => queuePageFrame(applyPendingState));
             }
 
-            if (document.scrollingElement) restoreScrollPosition(document.scrollingElement, { left: 0, top: restoreScroll, behavior: 'instant' });
-            else window.scrollTo(0, restoreScroll);
+            if (!restoredBeforeEntrance) {
+                if (document.scrollingElement) restoreScrollPosition(document.scrollingElement, { left: 0, top: restoreScroll, behavior: 'instant' });
+                else window.scrollTo(0, restoreScroll);
+            }
             if (reducedMotion.matches && options.languageFocusRevision === undefined && !mainContent.contains(document.activeElement)) {
                 if (!mainContent.hasAttribute('tabindex')) mainContent.setAttribute('tabindex', '-1');
                 mainContent.focus({ preventScroll: true });
@@ -2503,8 +2569,9 @@
     function initReloadScroll() {
         const storageKey = 'siteReloadScroll';
         const createID = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`;
-        const layout = () => window.matchMedia('(width < 48rem)').matches ? 'mobile'
-            : window.matchMedia('(min-width: 80rem)').matches ? 'wide' : 'desktop';
+        const layout = () => (window.matchMedia('(width < 48rem)').matches ? 'mobile'
+            : window.matchMedia('(min-width: 80rem)').matches ? 'wide' : 'desktop')
+            + (shortViewport.active ? ':short' : '');
         const excluded = 'pre, .highlight, .chroma, .mermaid-wrapper, .mermaid, [data-prose-table-scroll], [data-reader-code-scroll], .tooltip, [popover], dialog, [data-blog-filter-panel], [data-filter-dropdown]';
 
         function scrollable(element, allowHidden = false) {
@@ -2512,6 +2579,7 @@
                 || !element.getClientRects().length || element.closest(excluded)) return false;
             const style = getComputedStyle(element);
             return (allowHidden || style.visibility !== 'hidden') && (/^(auto|scroll)$/.test(style.overflowY)
+                || (element === document.scrollingElement && shortViewport.active && style.overflowY === 'visible')
                 || (element.matches('.site-shell') && document.body.classList.contains('mobile-menu-open')));
         }
 
@@ -2536,9 +2604,14 @@
         }
 
         function readingAnchor(element) {
-            if (!element.matches('[data-article-scroll]') || element.scrollTop <= 0) return;
-            const children = Array.from(element.querySelector('.article-content.prose')?.children || []);
-            const top = contentTop(element);
+            const articleHost = element.matches('[data-article-scroll]')
+                ? element
+                : (element === document.scrollingElement && shortViewport.active
+                    ? document.querySelector('[data-blog-single-frame] [data-article-scroll]')
+                    : null);
+            if (!articleHost || element.scrollTop <= 0) return;
+            const children = Array.from(articleHost.querySelector('.article-content.prose')?.children || []);
+            const top = element === document.scrollingElement ? 0 : contentTop(element);
             const index = children.findIndex(child => child.offsetHeight > 0
                 && contentTop(child) - top + child.offsetHeight > element.scrollTop);
             if (index < 0) return;
@@ -2593,7 +2666,11 @@
             && saved.id === history.state?.reloadScroll?.id;
 
         const articleScroller = document.querySelector('[data-blog-single-frame] [data-article-scroll]');
-        const articlePosition = articleScroller && saved.positions.find(position => position.selector === selector(articleScroller));
+        const activeArticleOwner = articleScroller
+            ? (shortViewport.active ? document.scrollingElement : articleScroller)
+            : null;
+        const articlePosition = activeArticleOwner
+            && saved.positions.find(position => position.selector === selector(activeArticleOwner));
         if (articlePosition) {
             history.scrollRestoration = 'manual';
             const lifecycle = new AbortController();
@@ -2613,19 +2690,31 @@
                 saved.positions.forEach(position => {
                     const element = position.selector === 'document' ? document.scrollingElement
                         : document.querySelector(position.selector);
-                    const hiddenByEntrance = element === articleScroller && document.body.classList.contains('page-loading');
+                    const hiddenByEntrance = (element === articleScroller || element === activeArticleOwner) && document.body.classList.contains('page-loading');
                     if (!scrollable(element, hiddenByEntrance)) return;
-                    const child = element === articleScroller && anchor ? article?.children[anchor.index] : null;
-                    const top = child ? contentTop(child) - contentTop(element) + anchor.offset : position.top;
+                    const baseTop = element === document.scrollingElement ? 0 : contentTop(element);
+                    const child = element === activeArticleOwner && anchor ? article?.children[anchor.index] : null;
+                    const top = child ? contentTop(child) - baseTop + anchor.offset : position.top;
                     restoreScrollPosition(element, {
                         top: Math.max(0, Math.min(top, element.scrollHeight - element.clientHeight)),
                         left: element.scrollLeft, behavior: 'instant'
                     });
                 });
             }
+            function hasPendingVisibleMermaid() {
+                if (!article) return false;
+                const ownerRect = activeArticleOwner === document.scrollingElement
+                    ? { top: 0, bottom: window.innerHeight }
+                    : activeArticleOwner.getBoundingClientRect();
+                return Array.from(article.querySelectorAll('.mermaid-wrapper:not([data-mermaid-settled])')).some(wrapper => {
+                    if (wrapper.hasAttribute('data-mermaid-loading')) return true;
+                    const rect = wrapper.getBoundingClientRect();
+                    return rect.bottom > ownerRect.top && rect.top < ownerRect.bottom;
+                });
+            }
             function finish() {
                 correct();
-                if (loaded && fontsReady && !article?.querySelector('.mermaid-wrapper:not([data-mermaid-settled])')) stop();
+                if (loaded && fontsReady && !hasPendingVisibleMermaid()) stop();
             }
             for (const type of ['wheel', 'touchstart', 'pointerdown']) {
                 window.addEventListener(type, stop, { ...options, capture: true, passive: true });
@@ -2638,7 +2727,7 @@
             signal?.addEventListener('abort', stop, { once: true, ...options });
             document.addEventListener('site:mermaid-settled', finish, options);
             correct();
-            anchor ||= readingAnchor(articleScroller);
+            anchor ||= readingAnchor(activeArticleOwner);
             if (article) {
                 observer.observe(article);
                 Array.from(article.children).forEach(child => observer.observe(child));

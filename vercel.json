@@ -1,7 +1,7 @@
 {
   "headers": [
     {
-      "source": "/images/tex/(.*)",
+      "source": "/images/visuals/paper-1.png",
       "headers": [
         {
           "key": "Cache-Control",
@@ -17,6 +17,12 @@
     },
     {
       "source": "/blog/index.xml",
+      "headers": [
+        { "key": "Content-Type", "value": "application/rss+xml; charset=utf-8" }
+      ]
+    },
+    {
+      "source": "/discography/index.xml",
       "headers": [
         { "key": "Content-Type", "value": "application/rss+xml; charset=utf-8" }
       ]

@@ -48,6 +48,10 @@
   margin-top: 0 !important;
 }
 
+.article-content.prose :is(h2, h3, h4)[id] {
+  scroll-margin-top: 1.5rem;
+}
+
 /* ---- 移动端字号 ---- */
 
 @media (width < 48rem) {
@@ -720,7 +724,7 @@
   cursor: pointer !important;
   position: relative !important;
   top: 0.03em;
-  transition: all var(--hover-fast) !important;
+  transition: background-color var(--hover-fast), border-color var(--hover-fast) !important;
 }
 
 
@@ -754,6 +758,10 @@
   display: flex !important;
   justify-content: center !important;
   overflow-x: auto !important;
+}
+
+:root:not([data-legacy-reading]) [data-blog-single-frame] .article-content.prose pre.mermaid[data-processed="true"] {
+  cursor: zoom-in;
 }
 
 
@@ -826,6 +834,40 @@
 .mermaid-wrapper {
   position: relative;
   margin: 1.5rem 0;
+}
+
+.article-content.prose .mermaid-wrapper[data-mermaid-pending] pre.mermaid {
+  position: relative;
+  min-height: 8rem;
+  color: transparent !important;
+  overflow: hidden !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.article-content.prose .mermaid-wrapper[data-mermaid-pending][data-mermaid-loading] pre.mermaid::after {
+  content: "正在加载 Mermaid 图表";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  font-family: var(--font-primary);
+  font-size: 0.8125rem;
+  font-weight: 300;
+  line-height: 1.5;
+  color: rgba(0, 0, 0, 0.45);
+  text-align: center;
+  white-space: normal;
+  pointer-events: none;
+}
+
+.article-content.prose .accordion-header:focus-visible {
+  outline-offset: -3px;
 }
 
 .mermaid-fallback-js {
@@ -1132,13 +1174,6 @@ body:is(.page-loading, .page-leaving, .mobile-menu-open) .article-content.prose 
   border-color: color-mix(in srgb, var(--my-color-red) 90%, transparent) !important;
 }
 
-.article-content.prose .inline-audio-play-btn:focus-visible {
-  outline: none !important;
-  border-width: 1.5px !important;
-  border-color: var(--my-color-black) !important;
-}
-
-
 .article-content.prose .inline-audio-play-btn svg {
   width: 13px !important;
   height: 13px !important;
@@ -1152,7 +1187,7 @@ body:is(.page-loading, .page-leaving, .mobile-menu-open) .article-content.prose 
   gap: 0.4rem !important;
   flex: 1 !important;
   min-width: 0 !important;
-  overflow: hidden !important;
+  overflow: hidden;
   transform: translateY(-2.5px);
 }
 
@@ -1186,6 +1221,9 @@ body:is(.page-loading, .page-leaving, .mobile-menu-open) .article-content.prose 
   align-items: center !important;
 }
 
+.article-content.prose .inline-audio-info:focus-within {
+  overflow: visible;
+}
 
 .article-content.prose .inline-audio-progress-track {
   position: absolute !important;

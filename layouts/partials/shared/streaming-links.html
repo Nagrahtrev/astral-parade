@@ -19,7 +19,7 @@
 {{ range $platform := $platforms }}
   {{ with index $data $platform.key }}
     {{ if $icons }}
-      <a href="{{ . }}" target="_blank" rel="noopener noreferrer" data-listen-platform="{{ $platform.key }}" class="hover-fast text-[var(--meta)] no-underline hover:text-color-black focus-visible:text-color-black" aria-label="{{ default $platform.label $platform.title }}" title="{{ default $platform.label $platform.title }}">
+      <a href="{{ . }}" target="_blank" rel="noopener noreferrer" data-listen-platform="{{ $platform.key }}" class="hover-fast text-[var(--meta)] no-underline hover:text-color-black" aria-label="{{ default $platform.label $platform.title }}" title="{{ default $platform.label $platform.title }}">
         {{ if eq $platform.key "dizzylab" }}
           <span class="meta-label" aria-hidden="true">DZ</span>
         {{ else }}
@@ -27,7 +27,7 @@
         {{ end }}
       </a>
     {{ else }}
-      <a href="{{ . }}" target="_blank" rel="noopener noreferrer" class="hover-fast text-[9px] uppercase tracking-[0.16em] text-color-black opacity-[0.45] no-underline hover:opacity-100" title="{{ default $platform.label $platform.title }}">{{ $platform.label }}</a>
+      <a href="{{ . }}" target="_blank" rel="noopener noreferrer" class="hover-fast text-[9px] uppercase tracking-[0.16em] text-color-black/45 no-underline hover:text-color-black" title="{{ default $platform.label $platform.title }}">{{ $platform.label }}</a>
     {{ end }}
   {{ end }}
 {{ end }}

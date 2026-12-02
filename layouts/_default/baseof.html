@@ -1,5 +1,11 @@
 <!doctype html>
-<html lang="{{ site.LanguageCode | default `en` }}">
+{{ $lang := site.LanguageCode | default "en" }}
+{{ if or .IsHome (eq .Kind "404") (eq .Type "about") (and (eq .Section "privacy") (ne .Params.locale "zh")) }}
+  {{ $lang = "en" }}
+{{ else if and (eq .Section "privacy") (eq .Params.locale "zh") }}
+  {{ $lang = "zh-CN" }}
+{{ end }}
+<html lang="{{ $lang }}">
   <head>
     {{ partial "essentials/head.html" . }}
     {{ partial "essentials/style.html" . }}
@@ -59,14 +65,14 @@
                 bg-color-black/80 backdrop-blur-sm
                 opacity-0 invisible pointer-events-none
                 cursor-zoom-out"
-         role="dialog" aria-modal="true" aria-label="Image preview">
+         role="dialog" aria-modal="true" aria-hidden="true" aria-label="Image preview" lang="en">
 
       <button id="lightbox-close"
               class="fixed top-5 right-5 z-10000 w-11 h-11 flex items-center justify-center
                      text-color-white hover:text-color-white
                      bg-color-black/40 hover:bg-color-black/50 rounded-full
-                      cursor-pointer touch-manipulation"
-              aria-label="Close preview">
+                       cursor-pointer touch-manipulation"
+              aria-label="Close preview" type="button" tabindex="-1">
         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="1.5" stroke-linecap="square">
           <path d="M6 6l12 12M18 6l-12 12"/>

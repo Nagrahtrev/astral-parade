@@ -3,6 +3,27 @@ window.pageReady(() => {
     const pageSignal = window.__pageAbort?.signal;
     if (pageSignal?.aborted) return;
     const desktop = window.matchMedia('(min-width: 48rem)');
+    const shortViewport = window.siteShortViewport;
+    const footer = document.querySelector('[data-blog-footer]');
+    const panels = Array.from(footer?.querySelectorAll('[data-filter-dropdown] > div') || []);
+    if (footer && panels.length) {
+        const reserveFilterSpace = () => {
+            if (!shortViewport?.isDesktop) {
+                footer.style.removeProperty('padding-top');
+                return;
+            }
+            const height = Math.max(...panels.map(panel => panel.getBoundingClientRect().height));
+            footer.style.paddingTop = `calc(var(--region-bottom-gap) + ${height}px)`;
+        };
+        const observer = new ResizeObserver(reserveFilterSpace);
+        panels.forEach(panel => observer.observe(panel));
+        shortViewport?.onChange(reserveFilterSpace, pageSignal);
+        pageSignal?.addEventListener('abort', () => {
+            observer.disconnect();
+            footer.style.removeProperty('padding-top');
+        }, { once: true });
+        reserveFilterSpace();
+    }
     let deactivate = null;
     let refresh = null;
     const paused = new Set();

@@ -25,6 +25,7 @@ window.pageReady(() => {
     const footer = scope.querySelector('[data-disco-list-footer]');
     const capacityEnabled = scope.hasAttribute?.('data-disco-list-frame') && listViewport?.hasAttribute('data-disco-list-viewport');
     const desktop = window.matchMedia('(width >= 48rem)');
+    const shortViewport = window.siteShortViewport;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const titleSources = new Map();
     const controlTransitions = new Map();
@@ -72,7 +73,7 @@ window.pageReady(() => {
     function stabilizeGridHeight() {
         if (!grid) return;
 
-        if (isDesktop()) {
+        if (isDesktop() || shortViewport?.isMobile) {
             stableMinHeight = '';
             grid.style.minHeight = '';
             return;
@@ -160,6 +161,8 @@ window.pageReady(() => {
     let wheelTimer = null;
     let lastWheelAt = null;
     let hasWheeled = false;
+    let shortReading = { top: 0, anchor: null };
+    let mobileShort = !!shortViewport?.isMobile;
     const paused = new Set(document.body.classList.contains('mobile-menu-open') ? ['menu'] : []);
 
     updateControlMotion();
@@ -305,6 +308,12 @@ window.pageReady(() => {
 
     function updateCapacity(cancelOnChange = true) {
         if (!capacityEnabled || disposed || signal.aborted || checkingCapacity) return;
+        if (shortViewport?.isMobile) {
+            clearCapacity();
+            grid.style.minHeight = '';
+            mobilePagination?.position(grid, true);
+            return;
+        }
         if (isDesktop()) {
             clearCapacity();
             stableMinHeight = '';
@@ -556,6 +565,8 @@ window.pageReady(() => {
         if (op.kind === 'filter') setStorage('discoFilter', currentFilter);
         setStorage('discoPage', currentPage);
         saveListState();
+        if (shortViewport?.active) shortViewport.resetScroll();
+        shortReading = { top: 0, anchor: null };
         op.phase = 'entering';
     }
 
@@ -795,7 +806,7 @@ window.pageReady(() => {
     const WHEEL_IDLE_MS = 180;
 
     function canGesture() {
-        return !isDesktop() && canInteract() && !scope.hasAttribute('data-disco-list-escape');
+        return !isDesktop() && canInteract() && (shortViewport?.isMobile || !scope.hasAttribute('data-disco-list-escape'));
     }
 
     function inputTarget(event) {
@@ -869,6 +880,7 @@ window.pageReady(() => {
     }
 
     wheelScope?.addEventListener('wheel', (event) => {
+        if (shortViewport?.active) return;
         const desktopWheel = isDesktop();
         if (desktopWheel ? !canInteract() : !canGesture() || !listViewport?.contains(event.target)) return;
         const delta = wheelDelta(event);
@@ -876,7 +888,7 @@ window.pageReady(() => {
         const native = nativeInput(event, desktopWheel) || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.cancelable === false;
         const now = performance.now();
         if (desktopWheel) {
-            if (operation) return;
+            if (operation || shortViewport?.isDesktop) return;
             if (native || !delta.y || !verticalIntent(delta.x, delta.y) || currentTotalPages <= 1) {
                 clearWheel();
                 return;
@@ -942,6 +954,7 @@ window.pageReady(() => {
 
     function pagingDistance(gesture, point) {
         return touchDistance(gesture, point, (axis, direction) => {
+            if (axis === 'y' && shortViewport?.isMobile) return false;
             return canOwnDirection(axis === 'x' ? [] : gesture.owners, direction);
         }, gesture.target, listViewport);
     }
@@ -999,7 +1012,14 @@ window.pageReady(() => {
     scope.addEventListener('scroll', (event) => {
         if (disposed || signal.aborted || operation || checkingCapacity || event.target !== scrollOwner()) return;
         readingScroll = captureScroll();
+        if (shortViewport) shortReading = shortViewport.captureReadingAnchor(scrollOwner() || listViewport, grid);
     }, { passive: true, capture: true, signal });
+
+    window.addEventListener('scroll', () => {
+        if (shortViewport?.active && !operation && !paused.size) {
+            shortReading = shortViewport.captureReadingAnchor(listViewport, grid, true);
+        }
+    }, { passive: true, signal });
 
     function dispose() {
         if (disposed) return;
@@ -1045,6 +1065,19 @@ window.pageReady(() => {
         clearWheel(true);
         scheduleMeasurement(event);
     }, { signal });
+    shortViewport?.onChange(() => {
+        clearWheel(true);
+        touchGesture = null;
+        const migrate = mobileShort || shortViewport.isMobile;
+        mobileShort = shortViewport.isMobile;
+        if (!migrate) return;
+        const snapshot = shortReading;
+        cancelOperation();
+        updateCapacity();
+        shortViewport.restoreReadingAnchor(scrollOwner() || listViewport, snapshot, shortViewport.active);
+        readingScroll = captureScroll();
+        suspendedScroll = null;
+    }, signal);
     reducedMotion.addEventListener('change', () => {
         if (disposed || signal.aborted) return;
         updateControlMotion();

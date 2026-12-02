@@ -1,4 +1,5 @@
-{{ $latest := first 1 (sort (where site.RegularPages "Params.category" "in" (slice "Releases" "Participations")) "Date" "desc") }}
+{{ $works := where site.RegularPages "Params.category" "in" (slice "Releases" "Participations") }}
+{{ $latest := first 1 (sort (where $works "Params.release_preview" "ne" true) "Date" "desc") }}
 
 {{/* ============================================================
      home
@@ -9,7 +10,7 @@
     
 {{/* ---- title ---- */}}
     <div data-layout-main data-page-wipe-content class="optical-center -ml-3 flex min-h-0 flex-1 flex-col justify-center overflow-hidden pl-3 max-md:overflow-visible select-none">
-      <h1 class="primary-axes primary-display m-0 font-primary text-[66px] font-extralight leading-[0.86] tracking-[-0.05em] text-color-black md:text-[130px]">
+      <h1 class="primary-axes primary-display m-0 font-primary text-[66px] font-extralight leading-[0.86] tracking-[-0.05em] text-color-black md:text-[125px]">
         <span data-transition-row data-page-wipe-text data-row-order="0" class="block">sounds</span>
         <span data-transition-row data-page-wipe-text data-row-order="1" class="block"><em class="italic">&amp;</em> logs</span>
       </h1>
@@ -43,10 +44,10 @@
         </div>
 
         <a href="{{ "privacy/" | relURL }}" data-page-wipe-control data-language-preference
-           aria-label="Privacy Policy"
+           aria-label="Privacy Notice"
            class="privacy-link meta-label hidden self-end justify-self-end pb-0.5 whitespace-nowrap text-right no-underline hover-short-color hover:text-color-black select-none md:inline-grid md:col-span-2 md:col-start-11">
           <span class="privacy-copyright col-start-1 row-start-1">© Astral Parade</span>
-          <span class="privacy-policy col-start-1 row-start-1" aria-hidden="true">Privacy Policy</span>
+          <span class="privacy-policy col-start-1 row-start-1" aria-hidden="true">Privacy Notice</span>
         </a>
       {{ end }}
     </footer>

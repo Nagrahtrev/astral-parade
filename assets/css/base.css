@@ -39,6 +39,15 @@
   button {
     font: inherit;
   }
+
+  :focus-visible {
+    outline: 1px solid var(--my-color-white);
+    outline-offset: 3px;
+  }
+
+  @media (forced-colors: active) {
+    :focus-visible { outline-color: Highlight; }
+  }
 }
 
 ::selection { background-color: #80808050 !important; }
@@ -85,10 +94,12 @@ body.layout-fixed {
   overscroll-behavior: none;
 }
 
-body.layout-fixed::-webkit-scrollbar { display: none; }
-body.layout-fixed { scrollbar-width: none; }
+@media (width < 48rem), (height >= 42rem) {
+  body.layout-fixed::-webkit-scrollbar { display: none; }
+  body.layout-fixed { scrollbar-width: none; }
+}
 
-@media (width < 64rem) {
+@media (width < 48rem), (width < 64rem) and (height >= 42rem) {
   body::-webkit-scrollbar { display: none; }
   body { scrollbar-width: none; }
 }
@@ -222,5 +233,88 @@ body.layout-regions .site-main :is(.page-frame[data-layout], [data-single-deskto
     align-self: start;
     padding-top: max(var(--region-top-edge), env(safe-area-inset-top, 0px));
     padding-bottom: var(--region-top-gap);
+  }
+}
+
+/* ---- desktop short viewport ---- */
+
+@media (min-width: 48rem) and (height < 42rem) {
+  html:not([data-legacy-reading]) {
+    overflow-x: clip;
+    overflow-y: auto;
+  }
+
+  html:not([data-legacy-reading])[data-reader-scroll-owner] {
+    scrollbar-width: none;
+  }
+
+  html:not([data-legacy-reading])[data-reader-scroll-owner]::-webkit-scrollbar,
+  html:not([data-legacy-reading])[data-reader-scroll-owner] > body::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  @media (forced-colors: active) {
+    html:not([data-legacy-reading])[data-reader-scroll-owner] {
+      scrollbar-width: auto;
+    }
+
+    html:not([data-legacy-reading])[data-reader-scroll-owner]::-webkit-scrollbar,
+    html:not([data-legacy-reading])[data-reader-scroll-owner] > body::-webkit-scrollbar {
+      display: block;
+      width: auto;
+      height: auto;
+    }
+  }
+
+}
+
+/* ---- short viewport document flow ---- */
+
+@media (min-width: 48rem) and (height < 42rem), (width < 48rem) and (height < 30rem) {
+  html:not([data-legacy-reading]) body.layout-fixed {
+    height: auto;
+    overflow-x: clip;
+    overflow-y: visible;
+    overscroll-behavior: auto;
+  }
+
+  html:not([data-legacy-reading]) body.layout-fixed.layout-regions .site-shell {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100svh;
+    overflow: visible;
+  }
+
+  html:not([data-legacy-reading]) body.layout-fixed.layout-regions-reader .site-shell {
+    grid-template-rows: auto minmax(max-content, 1fr) auto;
+  }
+
+  html:not([data-legacy-reading]) body.layout-regions .optical-center {
+    transform: none;
+  }
+}
+
+/* ---- mobile short viewport ---- */
+
+@media (width < 48rem) and (height < 30rem) {
+  html:not([data-legacy-reading]) {
+    overflow-x: clip;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  html:not([data-legacy-reading])::-webkit-scrollbar {
+    display: none;
+  }
+
+  html:not([data-legacy-reading]):has(body.overflow-hidden),
+  html:not([data-legacy-reading]) body.layout-fixed.overflow-hidden {
+    overflow-y: hidden;
+  }
+
+  html:not([data-legacy-reading]) body.layout-fixed.layout-regions .site-shell {
+    grid-template-rows: auto minmax(max-content, 1fr) auto;
   }
 }
