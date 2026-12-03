@@ -28,7 +28,7 @@ const HOST = process.env.INDEXNOW_HOST || "aspr-works.top";
 const WINDOW_DAYS = parseInt(process.env.INDEXNOW_WINDOW_DAYS || "7", 10);
 const ENABLED = process.env.BAIDU_ENABLED !== "0";
 const STATE_FILE = join(PROJECT_ROOT, "resources", "baidu-state.json");
-const BAIDU_API = "https://data.zz.baidu.com/urls";
+const BAIDU_API = "http://data.zz.baidu.com/urls";
 
 // ----------------------------------------------------------- Utilities --------------------------------------------------------
 
@@ -132,7 +132,7 @@ async function submitToBaidu(token, urls) {
     }
 
     if (res.ok && result.success !== undefined) {
-      log(`   ✓ 成功: ${result.success}, 剩余额度: ${result.remain || "?"}`);
+      log(`   ✓ 成功: ${result.success}, 剩余额度: ${result.remain ?? "?"}`);
       if (result.not_same_site?.length) {
         warn(`   ⚠ 域名不匹配: ${result.not_same_site.length} 个`);
       }
@@ -146,8 +146,9 @@ async function submitToBaidu(token, urls) {
     return { success: 0, remain: "?", error: text };
 
   } catch (e) {
-    warn(`   ✗ 网络错误: ${e.message}`);
-    return { success: 0, remain: "?", error: e.message };
+    const detail = e.cause ? ` (${e.cause.code || e.cause.message || e.cause})` : "";
+    warn(`   ✗ 网络错误: ${e.message}${detail}`);
+    return { success: 0, remain: "?", error: `${e.message}${detail}` };
   }
 }
 
@@ -203,17 +204,29 @@ async function main() {
     return;
   }
 
-  // 百度限制单次最多 2000 条
-  const CHUNK_SIZE = 2000;
+  // 单批最多 10 条
+  const CHUNK_SIZE = 10;
   let totalSuccess = 0;
   let totalRemain = "?";
+  const succeededUrls = [];
 
   for (let i = 0; i < urls.length; i += CHUNK_SIZE) {
     const chunk = urls.slice(i, i + CHUNK_SIZE);
     log(`\n  提交第 ${Math.floor(i / CHUNK_SIZE) + 1} 批 (${chunk.length} 个)...`);
     const result = await submitToBaidu(TOKEN, chunk);
     totalSuccess += result.success || 0;
-    totalRemain = result.remain || totalRemain;
+    totalRemain = result.remain ?? totalRemain;
+    if (result.success > 0) {
+      const rejected = new Set([...(result.not_same_site || []), ...(result.not_valid || [])]);
+      for (const u of chunk) {
+        if (!rejected.has(u)) succeededUrls.push(u);
+      }
+    }
+
+    if (result.remain === 0 && i + CHUNK_SIZE < urls.length) {
+      log("  > 今日剩余额度为 0，停止后续批次");
+      break;
+    }
 
     if (i + CHUNK_SIZE < urls.length) {
       await new Promise(r => setTimeout(r, 500));
@@ -221,13 +234,15 @@ async function main() {
   }
 
   // 更新状态文件
-  const newState = { ...state };
-  const now = new Date().toISOString();
-  for (const url of urls) {
-    const entry = allUrls.find(u => u.url === url);
-    newState[url] = entry?.lastmod || now;
+  if (succeededUrls.length > 0) {
+    const newState = { ...state };
+    const now = new Date().toISOString();
+    for (const url of succeededUrls) {
+      const entry = allUrls.find(u => u.url === url);
+      newState[url] = entry?.lastmod || now;
+    }
+    saveState(newState);
   }
-  saveState(newState);
 
   log(`\n=== 完成: ${totalSuccess}/${urls.length} 个 URL 已提交（剩余额度: ${totalRemain}）===`);
 }
