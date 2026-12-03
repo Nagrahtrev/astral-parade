@@ -20,7 +20,7 @@ kind = "page"
 path = "/discography/part/**"
 
 [params]
-description = "nova+z's sounds & logs — The official website of Astral Parade, an independent project by nova+z featuring original music and blog posts."
+description = "nova+z's sounds & logs · The official website of Astral Parade, an independent project by nova+z featuring original music and blog posts."
 email = "novaxz@aspr-works.top"
 social = [
   "https://x.com/novaxz_nobasu",
