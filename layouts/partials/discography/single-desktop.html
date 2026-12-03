@@ -64,20 +64,22 @@
           {{ $isTwoCol := gt $pageTrackCount 8 }}
           {{ $rowCount := $pageTrackCount }}
           {{ if $isTwoCol }}{{ $rowCount = int (math.Ceil (div (float $pageTrackCount) 2)) }}{{ end }}
-          <section data-single-desktop-slide="tracks" data-transition-motion="fade" class="single-desktop-slide" tabindex="0" aria-label="Tracklist {{ $pageIndex }}" hidden>
-            <div data-single-desktop-entries{{ if $isTwoCol }} data-tracklist-columns="2" data-tracklist-rows="{{ $rowCount }}"{{ end }} class="m-auto w-max min-w-[min(22rem,100%)] max-w-[min(40rem,100%)] flex-none py-4">
-              {{/*  <span data-transition-row class="meta-label mb-5 block">Tracklist</span>  */}}
-              {{ range $index, $track := $pageTracks }}
-                {{ $trackNumber := add (add $start $index) 1 }}
-                {{ $rowInCol := mod $index $rowCount }}
-                {{ $isEvenRow := eq (mod $rowInCol 2) 1 }}
-                {{ $trackTitle := $track }}{{ $audioUrl := "" }}
-                {{ if reflect.IsMap $track }}{{ $trackTitle = $track.title }}{{ $audioUrl = $track.audio }}{{ end }}
-                <div data-transition-row class="track-row{{ if $audioUrl }} track-play-btn{{ end }}"{{ if $isEvenRow }} data-track-indent{{ end }} data-audio="{{ $audioUrl }}" data-title="{{ $trackTitle }}">
-                  <span data-single-wipe-element class="track-number" aria-label="Track {{ $trackNumber }}">{{ partial "shared/roman-svg.html" $trackNumber }}</span>
-                  <span data-single-wipe-text class="track-title">{{ $trackTitle }}</span>
-                </div>
-              {{ end }}
+          <section data-single-desktop-slide="tracks" data-transition-motion="fade" class="single-desktop-slide" tabindex="0" aria-label="Tracklist {{ $pageIndex }}" data-single-slide-inactive>
+            <div class="m-auto w-full flex-none py-4">
+              <ol start="{{ add $start 1 }}" data-single-desktop-entries{{ if $isTwoCol }} data-tracklist-columns="2" data-tracklist-rows="{{ $rowCount }}"{{ end }} class="mx-auto my-0 list-none p-0 w-max min-w-[min(22rem,100%)] max-w-[min(40rem,100%)]">
+                {{/*  <span data-transition-row class="meta-label mb-5 block">Tracklist</span>  */}}
+                {{ range $index, $track := $pageTracks }}
+                  {{ $trackNumber := add (add $start $index) 1 }}
+                  {{ $rowInCol := mod $index $rowCount }}
+                  {{ $isEvenRow := eq (mod $rowInCol 2) 1 }}
+                  {{ $trackTitle := $track }}{{ $audioUrl := "" }}
+                  {{ if reflect.IsMap $track }}{{ $trackTitle = $track.title }}{{ $audioUrl = $track.audio }}{{ end }}
+                  <li data-transition-row class="track-row{{ if $audioUrl }} track-play-btn{{ end }}"{{ if $isEvenRow }} data-track-indent{{ end }} data-audio="{{ $audioUrl }}" data-title="{{ $trackTitle }}">
+                    <span data-single-wipe-element class="track-number" aria-label="Track {{ $trackNumber }}">{{ partial "shared/roman-svg.html" $trackNumber }}</span>
+                    <span data-single-wipe-text class="track-title">{{ $trackTitle }}</span>
+                  </li>
+                {{ end }}
+              </ol>
             </div>
           </section>
         {{ end }}
@@ -127,7 +129,8 @@
             <h2 data-transition-row data-single-wipe-text class="max-w-[900px] mt-2 font-primary text-[35px] font-light leading-[1.05] tracking-[-0.03em] [overflow-wrap:anywhere] [text-wrap:balance] cursor-default">{{ .Title }}</h2>
           </div>
 
-          <div data-disco-note-content data-single-wipe-prose class="mt-[23px] text-center text-[14px] leading-[1.8] tracking-[-0.01em] text-color-black/80 [&_p]:my-[2em] cursor-default">
+          {{- $noteLang := default (cond (eq .Params.release_preview true) "en" "zh-CN") .Params.note_lang -}}
+          <div data-disco-note-content data-single-wipe-prose lang="{{ $noteLang }}" class="mt-[23px] text-center text-[14px] leading-[1.8] tracking-[-0.01em] text-color-black/80 [&_p]:my-[2em] cursor-default">
             {{ .Content }}
           </div>
 

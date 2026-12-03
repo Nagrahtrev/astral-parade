@@ -2,9 +2,10 @@
 title: "Privacy Notice"
 layout: "privacy"
 date: 2026-12-01
+description: "Privacy notice for nova+z's sounds & logs."
 ---
 
-### Hosting and Analytics
+## Hosting and Analytics
 
 This site is hosted by Vercel. To provide hosting services, Vercel may process information such as your IP address, browser information, referring page, and request time.
 
@@ -12,7 +13,7 @@ This site uses Vercel Analytics and Speed Insights for traffic analytics and per
 
 ----
 
-### Cookies and Browser Storage
+## Cookies and Browser Storage
 
 When you change the site language, a cookie remembers your preference for one year.
 
@@ -20,7 +21,7 @@ This site caches certain page assets in your browser and stores navigation state
 
 ----
 
-### Third-Party Resources
+## Third-Party Resources
 
 This site embeds media from YouTube and SoundCloud, loads Mermaid diagram resources via jsDelivr, and uses Baidu's link submission service to assist with search indexing.
 
@@ -28,7 +29,7 @@ These resources may send connection information, such as your IP address, to thi
 
 ----
 
-### Contact
+## Contact
 
 For questions about this notice, contact [novaxz@aspr-works.top](mailto:novaxz@aspr-works.top).
 

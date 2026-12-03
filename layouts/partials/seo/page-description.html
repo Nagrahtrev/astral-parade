@@ -1,0 +1,82 @@
+{{- $raw := "" -}}
+{{- $manual := .Description | default "" | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+
+{{- if $manual -}}
+  {{- $raw = $manual -}}
+{{- else if and (eq .Section "discography") .IsPage -}}
+  {{- $artistRaw := .Params.artist | default "nova+z" -}}
+  {{- $artist := "" -}}
+  {{- if reflect.IsSlice $artistRaw -}}
+    {{- $artist = delimit $artistRaw ", " -}}
+  {{- else -}}
+    {{- $artist = printf "%s" $artistRaw -}}
+  {{- end -}}
+
+  {{- $segments := slice (printf "%s by %s" .Title $artist) -}}
+
+  {{- if eq .Params.category "Participations" -}}
+    {{- $trackNo := "" -}}
+    {{- with .Params.track_number -}}
+      {{- $trimmed := strings.TrimLeft "0" (printf "%v" .) -}}
+      {{- $trackNo = cond (ne $trimmed "") $trimmed "0" -}}
+    {{- end -}}
+    {{- $album := .Params.from_album | default "" -}}
+    {{- if and $trackNo $album -}}
+      {{- $segments = $segments | append (printf "Track %s on %s" $trackNo $album) -}}
+    {{- else if $album -}}
+      {{- $segments = $segments | append (printf "From %s" $album) -}}
+    {{- else if $trackNo -}}
+      {{- $segments = $segments | append (printf "Track %s" $trackNo) -}}
+    {{- end -}}
+    {{- with .Params.genre -}}
+      {{- if reflect.IsSlice . -}}
+        {{- $segments = $segments | append (delimit . ", ") -}}
+      {{- else -}}
+        {{- $segments = $segments | append (printf "%s" .) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- with .Params.label -}}
+      {{- $segments = $segments | append (printf "%s" .) -}}
+    {{- end -}}
+    {{- if not .Date.IsZero -}}
+      {{- $segments = $segments | append (.Date.Format "2006-01-02") -}}
+    {{- end -}}
+  {{- else -}}
+    {{- with .Params.release_type -}}
+      {{- $segments = $segments | append (printf "%s" .) -}}
+    {{- end -}}
+    {{- with .Params.genre -}}
+      {{- if reflect.IsSlice . -}}
+        {{- $segments = $segments | append (delimit . ", ") -}}
+      {{- else -}}
+        {{- $segments = $segments | append (printf "%s" .) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- with .Params.tracklist -}}
+      {{- $count := len . -}}
+      {{- if gt $count 0 -}}
+        {{- $unit := cond (eq $count 1) "track" "tracks" -}}
+        {{- $segments = $segments | append (printf "%d %s" $count $unit) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- with .Params.catalog -}}
+      {{- $segments = $segments | append (printf "%s" .) -}}
+    {{- end -}}
+    {{- $publisher := .Params.label | default "Astral Parade" -}}
+    {{- if $publisher -}}
+      {{- $segments = $segments | append (printf "%s" $publisher) -}}
+    {{- end -}}
+    {{- if not .Date.IsZero -}}
+      {{- $segments = $segments | append (.Date.Format "2006-01-02") -}}
+    {{- end -}}
+  {{- end -}}
+
+  {{- $raw = delimit $segments " · " -}}
+{{- else if eq .Kind "404" -}}
+  {{- $raw = "Page not found on nova+z's sounds & logs." -}}
+{{- else -}}
+  {{- $raw = site.Params.description | default "" -}}
+{{- end -}}
+
+{{- $clean := $raw | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+{{- return $clean -}}

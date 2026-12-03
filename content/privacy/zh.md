@@ -3,9 +3,10 @@ title: "隐私声明"
 layout: "privacy"
 locale: "zh"
 date: 2026-12-01
+description: "nova+z's sounds & logs 网站的隐私声明。"
 ---
 
-### 网站托管与统计
+## 网站托管与统计
 
 本站由 Vercel 托管。为提供托管服务，Vercel 可能处理 IP 地址、浏览器信息、来源页面和请求时间等信息。
 
@@ -13,7 +14,7 @@ date: 2026-12-01
 
 ----
 
-### Cookie 与浏览器存储
+## Cookie 与浏览器存储
 
 当您切换站点语言时，Cookie 会记住您的语言偏好，有效期为一年。
 
@@ -21,7 +22,7 @@ date: 2026-12-01
 
 ----
 
-### 第三方资源
+## 第三方资源
 
 本站使用 YouTube 和 SoundCloud 嵌入媒体内容，通过 jsDelivr 加载 Mermaid 图表渲染资源，并使用百度链接推送服务辅助搜索引擎索引。
 
@@ -29,7 +30,7 @@ date: 2026-12-01
 
 ----
 
-### 联系方式
+## 联系方式
 
 如对本声明有疑问，请联系 [novaxz@aspr-works.top](mailto:novaxz@aspr-works.top)。
 

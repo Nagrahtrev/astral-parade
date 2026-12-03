@@ -1,6 +1,6 @@
 {{ $pages := partial "blog/sort-pages.html" .Pages }}
-{{ $pageSize := 8 }}
-{{ $paginator := .Paginate $pages $pageSize }}
+{{ $paginator := partial "blog/paginator.html" . }}
+{{ $pageSize := $paginator.PagerSize }}
 {{ $pageURLs := slice }}
 {{ range $paginator.Pagers }}
   {{ $pageURLs = $pageURLs | append .URL }}
@@ -32,7 +32,14 @@
      blog list
      ============================================================ */}}
 
+{{- $listHeading := "Blog" -}}
+{{- if eq .Kind "term" -}}
+  {{- $listHeading = printf "Blog · %s" .Title -}}
+{{- else if eq .Kind "taxonomy" -}}
+  {{- $listHeading = printf "Blog · %s" .Title -}}
+{{- end -}}
 <section data-layout="reader" data-blog-list-frame data-blog-page-wipe data-blog-page-size="{{ $pageSize }}" data-blog-pages="{{ $pageURLs | jsonify }}" data-blog-server-page="{{ $paginator.PageNumber }}" class="page-frame page-frame--wide flex min-h-0 flex-col">
+  <h1 class="sr-only">{{ $listHeading }}</h1>
 
   <div data-layout-main data-blog-list-scroll data-reader-scroll class="optical-center flex min-h-0 flex-1 flex-col justify-center overflow-hidden max-md:justify-start max-md:overflow-y-auto max-md:py-4">
 

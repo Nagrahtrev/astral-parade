@@ -155,6 +155,7 @@
         'meta[property^="og:"]',
         'meta[name^="twitter:"]',
         'meta[name="robots"]',
+        'link[rel="alternate"][hreflang]',
         'link[rel="alternate"][type="application/rss+xml"]',
         'link[rel="sitemap"]',
         'script[type="application/ld+json"]'
@@ -820,16 +821,22 @@
                             const clipsX = (prosePage || owner === surface) && /^(auto|scroll|hidden|clip)$/.test(style.overflowX);
                             if (clipsY || clipsX) {
                                 const bounds = owner.getBoundingClientRect();
+                                const borderX = (parseFloat(style.borderLeftWidth) || 0) + (parseFloat(style.borderRightWidth) || 0);
+                                const borderY = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
+                                const scrollW = Math.max(0, owner.offsetWidth - owner.clientWidth - Math.round(borderX));
+                                const scrollH = Math.max(0, owner.offsetHeight - owner.clientHeight - Math.round(borderY));
+                                const innerW = Math.floor(Math.min(owner.clientWidth, Math.max(0, bounds.width - borderX - scrollW)));
+                                const innerH = Math.floor(Math.min(owner.clientHeight, Math.max(0, bounds.height - borderY - scrollH)));
                                 clip = prosePage ? {
                                     top: clipsY ? bounds.top + owner.clientTop : -Infinity,
-                                    bottom: clipsY ? bounds.top + owner.clientTop + owner.clientHeight : Infinity,
+                                    bottom: clipsY ? bounds.top + owner.clientTop + innerH : Infinity,
                                     left: clipsX ? bounds.left + owner.clientLeft : -Infinity,
-                                    right: clipsX ? bounds.left + owner.clientLeft + owner.clientWidth : Infinity
+                                    right: clipsX ? bounds.left + owner.clientLeft + innerW : Infinity
                                 } : {
                                     top: bounds.top + owner.clientTop,
-                                    bottom: bounds.top + owner.clientTop + owner.clientHeight,
+                                    bottom: bounds.top + owner.clientTop + innerH,
                                     left: bounds.left + owner.clientLeft,
-                                    right: bounds.left + owner.clientLeft + owner.clientWidth
+                                    right: bounds.left + owner.clientLeft + innerW
                                 };
                             }
                             clipOwners.set(owner, clip);

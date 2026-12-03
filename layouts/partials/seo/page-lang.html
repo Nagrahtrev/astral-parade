@@ -1,0 +1,15 @@
+{{- $lang := site.LanguageCode | default "en" -}}
+{{- if .Params.lang -}}
+  {{- $lang = .Params.lang -}}
+{{- else if eq .Section "privacy" -}}
+  {{- if eq .Params.locale "zh" -}}
+    {{- $lang = "zh-CN" -}}
+  {{- else -}}
+    {{- $lang = "en" -}}
+  {{- end -}}
+{{- else if or .IsHome (eq .Kind "404") (eq .Type "about") (eq .Section "discography") -}}
+  {{- $lang = "en" -}}
+{{- else if or (eq .Section "blog") (in (slice "blog" "tag" "category" "year") .Type) -}}
+  {{- $lang = "zh-CN" -}}
+{{- end -}}
+{{- return $lang -}}

@@ -78,9 +78,29 @@
   document.title = window.formatPageTitle(document.title);
 </script>
 
-<meta name="description" content="{{ with .Description }}{{ . }}{{ else }}{{ site.Params.description }}{{ end }}" />
+{{/* ---- SEO 元数据解析 ---- */}}
+{{- $pageDesc := partial "seo/page-description.html" . -}}
+{{- $pageLang := partial "seo/page-lang.html" . -}}
+{{- $pageImage := partial "seo/page-image.html" . -}}
+{{- $isPaginatedList := or (and (eq .Kind "section") (eq .Type "blog")) (and (eq .Kind "taxonomy") (eq .Type "tag")) (eq .Kind "term") -}}
+{{- $canonicalURL := .Permalink -}}
+{{- if $isPaginatedList -}}
+  {{- $pager := partial "blog/paginator.html" . -}}
+  {{- $canonicalURL = $pager.URL | absURL -}}
+{{- end -}}
+{{- $ogLocale := "en_US" -}}
+{{- if eq $pageLang "zh-CN" -}}
+  {{- $ogLocale = "zh_CN" -}}
+{{- end -}}
 
-<link rel="canonical" href="{{ .Permalink }}" />
+<meta name="description" content="{{ $pageDesc }}" />
+
+<link rel="canonical" href="{{ $canonicalURL }}" />
+{{- if eq .Section "privacy" }}
+<link rel="alternate" hreflang="en" href="{{ "privacy/" | absURL }}" />
+<link rel="alternate" hreflang="zh-CN" href="{{ "privacy/zh/" | absURL }}" />
+<link rel="alternate" hreflang="x-default" href="{{ "privacy/" | absURL }}" />
+{{- end }}
 
 {{/* ---- Feed & Sitemap Discovery ---- */}}
 <link rel="alternate" type="application/rss+xml" title="{{ site.Title }}" href="{{ "index.xml" | absURL }}" />
@@ -96,24 +116,27 @@
 
 {{/* ---- Open Graph ---- */}}
 <meta property="og:title" content="{{ if .IsHome }}{{ site.Title }}{{ else if eq .Kind "404" }}404 NOT FOUND - {{ site.Title }}{{ else }}{{ .Title }} - {{ site.Title }}{{ end }}" />
-<meta property="og:description" content="{{ with .Description }}{{ . }}{{ else }}{{ site.Params.description }}{{ end }}" />
-<meta property="og:url" content="{{ .Permalink }}" />
-<meta property="og:type" content="{{ if eq .Type "blog" }}article{{ else }}website{{ end }}" />
+<meta property="og:description" content="{{ $pageDesc }}" />
+<meta property="og:url" content="{{ $canonicalURL }}" />
+<meta property="og:type" content="{{ if and (eq .Type "blog") .IsPage }}article{{ else }}website{{ end }}" />
 <meta property="og:site_name" content="{{ site.Title }}" />
-{{ $ogLocale := "en_US" }}
-{{ if or (eq .Section "blog") (eq .Type "about") (eq .Type "tag") (eq .Type "category") (eq .Type "year") (and (eq .Section "privacy") (eq .Params.locale "zh")) }}
-  {{ $ogLocale = "zh_CN" }}
-{{ end }}
 <meta property="og:locale" content="{{ $ogLocale }}" />
-<meta property="og:image" content="{{ "images/logo-og.png" | absURL }}" />
-<meta property="og:image:width" content="1200" />
-<meta property="og:image:height" content="630" />
+{{- if eq .Type "about" }}
+<meta property="og:locale:alternate" content="zh_CN" />
+{{- else if eq .Section "privacy" }}
+<meta property="og:locale:alternate" content="{{ if eq $pageLang "zh-CN" }}en_US{{ else }}zh_CN{{ end }}" />
+{{- end }}
+<meta property="og:image" content="{{ $pageImage.url }}" />
+{{- if and (gt $pageImage.width 0) (gt $pageImage.height 0) }}
+<meta property="og:image:width" content="{{ $pageImage.width }}" />
+<meta property="og:image:height" content="{{ $pageImage.height }}" />
+{{- end }}
 
 {{/* ---- Twitter Card ---- */}}
-<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:card" content="{{ $pageImage.twitterCard }}" />
 <meta name="twitter:title" content="{{ if .IsHome }}{{ site.Title }}{{ else if eq .Kind "404" }}404 NOT FOUND - {{ site.Title }}{{ else }}{{ .Title }} - {{ site.Title }}{{ end }}" />
-<meta name="twitter:description" content="{{ with .Description }}{{ . }}{{ else }}{{ site.Params.description }}{{ end }}" />
-<meta name="twitter:image" content="{{ "images/logo-og.png" | absURL }}" />
+<meta name="twitter:description" content="{{ $pageDesc }}" />
+<meta name="twitter:image" content="{{ $pageImage.url }}" />
 
 {{/* ---- Texture ---- */}}
 <script data-texture-src="{{ "/images/visuals/paper-1.png" | relURL }}">
@@ -177,7 +200,7 @@
 {{/* ---- Robots ---- */}}
 {{ if or (eq .RelPermalink "/404.html") }}
 <meta name="robots" content="noindex, nofollow" />
-{{ else if or (and (eq .Kind "term") (or (eq .Type "tag") (eq .Type "year") (eq .Type "category"))) (eq .Params.release_preview true) }}
+{{ else if or (and (in (slice "term" "taxonomy") .Kind) (in (slice "tag" "year" "category") .Type)) (eq .Params.release_preview true) }}
 <meta name="robots" content="noindex, follow" />
 {{ end }}
 

@@ -1,7 +1,7 @@
 ---
 title: "About"
 layout: "about"
-description: "About nova+z (a.k.a. Zsul Pavon), an electronic music producer from China, and Astral Parade, a personal project for self-released music and writing."
+description: "About nova+z (a.k.a. Zsul Pavon), an electronic music producer from China, and Astral Parade, an independent project for self-released music and writing."
 description_zh: |
   我是 nova+z，a.k.a. Zsul Pavon，来自中国的电子音乐制作人。<br>从 2022 年开始在网络上发布音乐作品，现为中国同人音乐社团 Thoughost 的成员。<br><br>我偏好冷硬、粗粝的声音，追求属于电子乐的无机质感，但又不完全抽离人性。<br>喜欢尝试各种不同的风格，喜欢把当下感兴趣的东西拿来解构、碰撞和融合。<br><br>目前仅凭个人兴趣创作，因此不承接任何付费委托与商单，感谢理解。<br><br>如果您有其他疑问，可以通过邮箱来<a href="mailto:novaxz@aspr-works.top">联系我</a>。
 description_en: |

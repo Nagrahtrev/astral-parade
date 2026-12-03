@@ -1,0 +1,28 @@
+{{- $path := "images/logo-og.png" -}}
+{{- $twitterCard := "summary_large_image" -}}
+{{- $isCover := false -}}
+
+{{- if and (eq .Section "discography") .IsPage .Params.image -}}
+  {{- $path = strings.TrimPrefix "/" (printf "%s" .Params.image) -}}
+  {{- $twitterCard = "summary" -}}
+  {{- $isCover = true -}}
+{{- end -}}
+
+{{- $url := $path | absURL -}}
+{{- if or (strings.HasPrefix $path "http://") (strings.HasPrefix $path "https://") -}}
+  {{- $url = $path -}}
+{{- end -}}
+
+{{- $width := 0 -}}
+{{- $height := 0 -}}
+{{- if not (or (strings.HasPrefix $path "http://") (strings.HasPrefix $path "https://")) -}}
+  {{- $staticPath := printf "static/%s" $path -}}
+  {{- if fileExists $staticPath -}}
+    {{- with imageConfig $staticPath -}}
+      {{- $width = .Width -}}
+      {{- $height = .Height -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return (dict "url" $url "width" $width "height" $height "twitterCard" $twitterCard "isCover" $isCover) -}}

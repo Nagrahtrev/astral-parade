@@ -41,6 +41,7 @@
 {{ end }}
 
 <section data-layout="centered" class="page-frame page-frame--wide flex min-h-0 flex-col" data-about-frame data-page-wipe>
+  <h1 class="sr-only">About nova+z</h1>
 
 {{/* ============================================================
      intro
@@ -89,7 +90,7 @@
     <div class="mx-auto grid min-h-0 w-full max-w-[1100px] flex-1 grid-cols-12 gap-4 md:gap-[72px] max-md:flex max-md:flex-col" data-about-surface>
 
       <aside id="about-chapters" class="col-span-3 flex min-h-0 items-center md:pl-[10px] max-md:col-span-12" data-about-directory data-reader-scroll>
-        <div lang="zh-CN" data-transition-sequence data-chapter-nav="zh" class="hidden w-full flex-col gap-[0.2rem]" role="tablist" aria-orientation="vertical" aria-label="章节">
+        <div lang="zh-CN" data-transition-sequence data-chapter-nav="zh" class="hidden w-full flex-col gap-[0.2rem]" hidden role="tablist" aria-orientation="vertical" aria-label="章节">
           {{ range $i, $chapter := $chapters }}
             <button type="button"
                     data-transition-row data-page-wipe-element class="about-chapter-btn select-none"
@@ -105,7 +106,7 @@
           {{ end }}
         </div>
 
-        <div data-transition-sequence data-chapter-nav="en" class="flex w-full flex-col gap-[0.2rem]" role="tablist" aria-orientation="vertical" aria-label="About chapters">
+        <div lang="en" data-transition-sequence data-chapter-nav="en" class="flex w-full flex-col gap-[0.2rem]" role="tablist" aria-orientation="vertical" aria-label="About chapters">
           {{ range $i, $chapter := $chaptersEn }}
             <button type="button"
                     data-transition-row data-page-wipe-element class="about-chapter-btn{{ if eq $i 0 }} is-active{{ end }}"
@@ -140,7 +141,7 @@
 
           {{ range $i, $chapter := $chapters }}
             {{ $twoCol := in (slice 0 2 3) $i }}
-            <article id="about-panel-zh-{{ $i }}" lang="zh-CN" role="tabpanel" aria-labelledby="about-tab-zh-{{ $i }}" class="about-chapter" data-about-chapter-panel="{{ $i }}" data-chapter-lang="zh">
+            <article id="about-panel-zh-{{ $i }}" lang="zh-CN" role="tabpanel" aria-labelledby="about-tab-zh-{{ $i }}" class="about-chapter" data-about-chapter-panel="{{ $i }}" data-chapter-lang="zh" hidden>
               <h2 data-page-wipe-text id="about-heading-zh-{{ $i }}" class="m-0 mb-[1.6rem] font-primary text-[22px] font-normal leading-[1.4] tracking-[-0.01em] text-color-black [overflow-wrap:anywhere] md:hidden">{{ .title }}</h2>
               <div data-page-wipe-prose class="about-chapter-content{{ if $twoCol }} is-two-col{{ end }}">
                 {{ .html | safeHTML }}

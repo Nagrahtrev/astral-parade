@@ -1,196 +1,187 @@
-
-
-
-{{- define "byArtist" -}}
-  {{- $name := . -}}
-  {{- if reflect.IsSlice $name -}}
-    "byArtist": [
-    {{- range $i, $n := $name }}
-      {
-        "@type": "Person",
-        "name": {{ $n | jsonify | safeJS }},
-        "alternateName": [
-          {{ "nova" | jsonify | safeJS }},
-          {{ "novaz" | jsonify | safeJS }},
-          {{ "nova z" | jsonify | safeJS }},
-          {{ "novaxz" | jsonify | safeJS }}
-        ]
-      }{{- if lt (add $i 1) (len $name) }},{{ end }}
-    {{- end }}
-    ]
-  {{- else -}}
-    "byArtist": {
-      "@type": "Person",
-      "name": {{ $name | jsonify | safeJS }},
-      "alternateName": [
-        {{ "nova" | jsonify | safeJS }},
-        {{ "novaz" | jsonify | safeJS }},
-        {{ "nova z" | jsonify | safeJS }},
-        {{ "novaxz" | jsonify | safeJS }}
-      ]
-    }
-  {{- end -}}
-{{- end -}}
+{{- $aboutUrl := "about/" | absURL -}}
+{{- $personId := printf "%s#person" $aboutUrl -}}
+{{- $websiteId := printf "%s#website" site.Home.Permalink -}}
+{{- $pageDesc := partial "seo/page-description.html" . -}}
+{{- $pageLang := partial "seo/page-lang.html" . -}}
+{{- $pageImage := partial "seo/page-image.html" . -}}
+{{- $selfArtists := slice "nova+z" "Zsul Pavon" -}}
+{{- $personRef := dict "@type" "Person" "@id" $personId "name" "nova+z" "url" $aboutUrl -}}
 
 
 {{/* ---- WebSite ---- */}}
+{{- $website := dict
+  "@context" "https://schema.org"
+  "@type" "WebSite"
+  "@id" $websiteId
+  "name" site.Title
+  "alternateName" (slice
+    "Astral Parade"
+    "novaz sounds and logs"
+    "novaz sounds & logs"
+    "nova z sounds and logs"
+    "nova z sounds & logs"
+    "nova+z"
+    "nova"
+    "novaz"
+    "nova z"
+    "novaxz"
+    "Zsul Pavon"
+  )
+  "url" site.Home.Permalink
+  "description" (site.Params.description | default "")
+  "author" $personRef
+  "inLanguage" (slice "en" "zh-CN")
+-}}
 <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  "name": {{ site.Title | jsonify | safeJS }},
-  "alternateName": [
-    {{ "Astral Parade" | jsonify | safeJS }},
-    {{ "novaz sounds and logs" | jsonify | safeJS }},
-    {{ "novaz sounds & logs" | jsonify | safeJS }},
-    {{ "nova z sounds and logs" | jsonify | safeJS }},
-    {{ "nova z sounds & logs" | jsonify | safeJS }},
-    {{ "nova+z" | jsonify | safeJS }},
-    {{ "nova" | jsonify | safeJS }},
-    {{ "novaz" | jsonify | safeJS }},
-    {{ "nova z" | jsonify | safeJS }},
-    {{ "novaxz" | jsonify | safeJS }},
-    {{ "Zsul Pavon" | jsonify | safeJS }}
-  ],
-  "url": {{ site.Home.Permalink | jsonify | safeJS }},
-  "description": {{ default "nova+z Official Website — home of the independent project Astral Parade, featuring music and blog posts." site.Params.description | jsonify | safeJS }},
-  "author": {
-    "@type": "Person",
-    "name": {{ "nova+z" | jsonify | safeJS }},
-    "alternateName": [
-      {{ "nova" | jsonify | safeJS }},
-      {{ "novaz" | jsonify | safeJS }},
-      {{ "nova z" | jsonify | safeJS }},
-      {{ "novaxz" | jsonify | safeJS }},
-      {{ "Zsul Pavon" | jsonify | safeJS }}
-    ],
-    "email": {{ site.Params.email | jsonify | safeJS }},
-    "url": {{ "about/" | absURL | jsonify | safeJS }}
-  },
-  "inLanguage": {{ site.LanguageCode | jsonify | safeJS }}
-}
+{{ $website | jsonify (dict "indent" "  ") | safeJS }}
 </script>
 
 
 {{/* ---- Person (About Page) ---- */}}
 {{- if eq .Type "about" -}}
+{{- $person := dict
+  "@context" "https://schema.org"
+  "@type" "Person"
+  "@id" $personId
+  "name" "nova+z"
+  "alternateName" "Zsul Pavon"
+  "description" $pageDesc
+  "email" site.Params.email
+  "url" .Permalink
+-}}
+{{- with site.Params.social -}}
+  {{- $person = merge $person (dict "sameAs" .) -}}
+{{- end -}}
 <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "Person",
-  "name": {{ "nova+z" | jsonify | safeJS }},
-  "alternateName": [
-    {{ "Zsul Pavon" | jsonify | safeJS }},
-    {{ "Astral Parade" | jsonify | safeJS }},
-    {{ "novaxz" | jsonify | safeJS }},
-    {{ "novaz" | jsonify | safeJS }},
-    {{ "nova z" | jsonify | safeJS }},
-    {{ "novatz" | jsonify | safeJS }},
-    {{ "nova" | jsonify | safeJS }}
-  ],
-  "description": {{ .Description | plainify | jsonify | safeJS }},
-  "email": {{ site.Params.email | jsonify | safeJS }},
-  "url": {{ .Permalink | jsonify | safeJS }}
-  {{- with site.Params.social }},
-  "sameAs": {{ . | jsonify | safeJS }}
-  {{- end -}}
-}
+{{ $person | jsonify (dict "indent" "  ") | safeJS }}
 </script>
 {{- end -}}
 
 
 {{/* ---- BlogPosting (Blog Single) ---- */}}
 {{- if and (eq .Type "blog") .IsPage -}}
+{{- $post := dict
+  "@context" "https://schema.org"
+  "@type" "BlogPosting"
+  "headline" .Title
+  "url" .Permalink
+  "mainEntityOfPage" (dict "@type" "WebPage" "@id" .Permalink)
+  "datePublished" (.Date.Format "2006-01-02T15:04:05Z07:00")
+  "dateModified" (.Lastmod.Format "2006-01-02T15:04:05Z07:00")
+  "inLanguage" $pageLang
+  "author" $personRef
+  "description" $pageDesc
+-}}
+{{- with .Params.tag -}}
+  {{- $post = merge $post (dict "keywords" .) -}}
+{{- end -}}
+{{- with .Params.image -}}
+  {{- $post = merge $post (dict "image" (. | absURL)) -}}
+{{- end -}}
 <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "BlogPosting",
-  "headline": {{ .Title | jsonify | safeJS }},
-  "url": {{ .Permalink | jsonify | safeJS }},
-  "datePublished": {{ .Date.Format "2006-01-02T15:04:05Z07:00" | jsonify | safeJS }},
-  "dateModified": {{ .Lastmod.Format "2006-01-02T15:04:05Z07:00" | jsonify | safeJS }},
-  "author": {
-    "@type": "Person",
-    "name": {{ "nova+z" | jsonify | safeJS }},
-    "alternateName": [
-      {{ "nova" | jsonify | safeJS }},
-      {{ "novaz" | jsonify | safeJS }},
-      {{ "nova z" | jsonify | safeJS }},
-      {{ "novaxz" | jsonify | safeJS }},
-      {{ "Zsul Pavon" | jsonify | safeJS }}
-    ]
-  }
-  {{- if .Params.tag }},
-  "keywords": {{ .Params.tag | jsonify | safeJS }}
-  {{- end }}
-  {{- if .Params.image }},
-  "image": {{ .Params.image | absURL | jsonify | safeJS }}
-  {{- end }}
-  {{- if .Description }},
-  "description": {{ .Description | jsonify | safeJS }}
-  {{- else }},
-  "description": {{ default "nova+z Official Website — home of the independent project Astral Parade, featuring music and blog posts." site.Params.description | jsonify | safeJS }}
-  {{- end }}
-  {{- if .Content }},
-  "articleBody": {{ .Content | plainify | jsonify | safeJS }}
-  {{- end }}
-}
+{{ $post | jsonify (dict "indent" "  ") | safeJS }}
 </script>
 {{- end -}}
 
 
 {{/* ---- MusicAlbum (Disco Release) ---- */}}
 {{- if and (eq .Type "discography") (eq .Params.category "Releases") (not .Params.release_preview) -}}
-{{- $tracks := .Params.tracklist -}}
-{{- $trackCount := len $tracks -}}
-{{- $artist := default "nova+z" .Params.artist -}}
+{{- $artistRaw := .Params.artist | default "nova+z" -}}
+{{- $byArtist := dict -}}
+{{- if reflect.IsSlice $artistRaw -}}
+  {{- $artistList := slice -}}
+  {{- range $artistRaw -}}
+    {{- if in $selfArtists . -}}
+      {{- $artistList = $artistList | append (dict "@type" "Person" "@id" $personId "name" . "url" $aboutUrl) -}}
+    {{- else -}}
+      {{- $artistList = $artistList | append (dict "@type" "Person" "name" .) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $byArtist = $artistList -}}
+{{- else if in $selfArtists $artistRaw -}}
+  {{- $byArtist = dict "@type" "Person" "@id" $personId "name" $artistRaw "url" $aboutUrl -}}
+{{- else -}}
+  {{- $byArtist = dict "@type" "Person" "name" $artistRaw -}}
+{{- end -}}
+
+{{- $album := dict
+  "@context" "https://schema.org"
+  "@type" "MusicAlbum"
+  "name" .Title
+  "url" .Permalink
+  "datePublished" (.Date.Format "2006-01-02")
+  "description" $pageDesc
+  "byArtist" $byArtist
+-}}
+{{- if .Params.image -}}
+  {{- $album = merge $album (dict "image" $pageImage.url) -}}
+{{- end -}}
+{{- with .Params.genre -}}
+  {{- $album = merge $album (dict "genre" .) -}}
+{{- end -}}
+{{- with .Params.inLanguage -}}
+  {{- $album = merge $album (dict "inLanguage" .) -}}
+{{- end -}}
+{{- with .Params.catalog -}}
+  {{- $album = merge $album (dict "albumRelease" (dict "@type" "MusicRelease" "name" $.Title "catalogNumber" .)) -}}
+{{- end -}}
+{{- with .Params.tracklist -}}
+  {{- $trackItems := slice -}}
+  {{- range $i, $t := . -}}
+    {{- $trackName := $t -}}
+    {{- if reflect.IsMap $t -}}{{- $trackName = $t.title -}}{{- end -}}
+    {{- $trackItems = $trackItems | append (dict "@type" "MusicRecording" "position" (add $i 1) "name" $trackName) -}}
+  {{- end -}}
+  {{- $album = merge $album (dict "track" $trackItems "numTracks" (len .)) -}}
+{{- end -}}
 <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "MusicAlbum",
-  "name": {{ .Title | jsonify | safeJS }},
-  "url": {{ .Permalink | jsonify | safeJS }},
-  "datePublished": {{ .Date.Format "2006-01-02" | jsonify | safeJS }},
-  "image": {{ .Params.image | absURL | jsonify | safeJS }}
-  {{- if .Params.catalog }},
-  "albumRelease": {
-    "@type": "MusicRelease",
-    "name": {{ .Title | jsonify | safeJS }},
-    "catalogNumber": {{ .Params.catalog | jsonify | safeJS }}
-  }
-  {{- end }},
-  {{- template "byArtist" $artist }},
-  "track": [
-    {{- range $i, $t := $tracks }}
-    {
-      "@type": "MusicRecording",
-      "position": {{ add $i 1 }},
-      "name": {{ $t.title | jsonify | safeJS }}
-    }{{- if lt (add $i 1) $trackCount }},{{ end }}
-    {{- end }}
-  ],
-  "numTracks": {{ $trackCount }}
-}
+{{ $album | jsonify (dict "indent" "  ") | safeJS }}
 </script>
 {{- end -}}
 
 
 {{/* ---- MusicRecording (Disco Participation) ---- */}}
 {{- if and (eq .Type "discography") (eq .Params.category "Participations") -}}
-{{- $artist := default "nova+z" .Params.artist -}}
+{{- $artistRaw := .Params.artist | default "nova+z" -}}
+{{- $byArtist := dict -}}
+{{- if reflect.IsSlice $artistRaw -}}
+  {{- $artistList := slice -}}
+  {{- range $artistRaw -}}
+    {{- if in $selfArtists . -}}
+      {{- $artistList = $artistList | append (dict "@type" "Person" "@id" $personId "name" . "url" $aboutUrl) -}}
+    {{- else -}}
+      {{- $artistList = $artistList | append (dict "@type" "Person" "name" .) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $byArtist = $artistList -}}
+{{- else if in $selfArtists $artistRaw -}}
+  {{- $byArtist = dict "@type" "Person" "@id" $personId "name" $artistRaw "url" $aboutUrl -}}
+{{- else -}}
+  {{- $byArtist = dict "@type" "Person" "name" $artistRaw -}}
+{{- end -}}
+
+{{- $recording := dict
+  "@context" "https://schema.org"
+  "@type" "MusicRecording"
+  "name" .Title
+  "url" .Permalink
+  "datePublished" (.Date.Format "2006-01-02")
+  "description" $pageDesc
+  "byArtist" $byArtist
+-}}
+{{- if .Params.image -}}
+  {{- $recording = merge $recording (dict "image" $pageImage.url) -}}
+{{- end -}}
+{{- with .Params.genre -}}
+  {{- $recording = merge $recording (dict "genre" .) -}}
+{{- end -}}
+{{- with .Params.inLanguage -}}
+  {{- $recording = merge $recording (dict "inLanguage" .) -}}
+{{- end -}}
+{{- with .Params.from_album -}}
+  {{- $recording = merge $recording (dict "inAlbum" (dict "@type" "MusicAlbum" "name" .)) -}}
+{{- end -}}
 <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "MusicRecording",
-  "name": {{ .Title | jsonify | safeJS }},
-  "url": {{ .Permalink | jsonify | safeJS }},
-  "datePublished": {{ .Date.Format "2006-01-02" | jsonify | safeJS }},
-  "image": {{ .Params.image | absURL | jsonify | safeJS }},
-  {{- template "byArtist" $artist }},
-  "inAlbum": {
-    "@type": "MusicAlbum",
-    "name": {{ .Params.from_album | jsonify | safeJS }}
-  }
-}
+{{ $recording | jsonify (dict "indent" "  ") | safeJS }}
 </script>
 {{- end -}}

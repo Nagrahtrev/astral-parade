@@ -118,8 +118,14 @@ function init() {
     function render() {
         views.forEach(view => view.classList.toggle('is-active', view.getAttribute('data-disco-view') === currentView));
         slides.forEach((slide, index) => {
-            slide.hidden = index !== currentPage;
-            if (slide.hidden || currentView !== 'details') slide.removeAttribute('data-track-pointer-focus');
+            const inactive = index !== currentPage;
+            if (slide.dataset.singleDesktopSlide === 'tracks') {
+                slide.hidden = false;
+                slide.toggleAttribute('data-single-slide-inactive', inactive);
+            } else {
+                slide.hidden = inactive;
+            }
+            if (inactive || currentView !== 'details') slide.removeAttribute('data-track-pointer-focus');
         });
         viewToggle?.setAttribute('aria-pressed', currentView === 'notes' ? 'true' : 'false');
         viewToggle?.setAttribute('aria-label', currentView === 'notes' ? infoLabel : 'Artist Note');
@@ -276,7 +282,7 @@ function init() {
         if (event.defaultPrevented || (event.key !== 'Enter' && event.key !== ' ')) return;
         const track = event.target.closest('.track-play-btn[data-audio]');
         const slide = track?.closest('[data-single-desktop-slide="tracks"]');
-        if (!slide || slide.hidden || currentView !== 'details' || !canInteract()) return;
+        if (!slide || slide.hidden || slide.hasAttribute('data-single-slide-inactive') || currentView !== 'details' || !canInteract()) return;
         if (event.key === ' ' && slide.hasAttribute('data-track-pointer-focus')) return;
         event.preventDefault();
         if (!event.repeat) track.click();

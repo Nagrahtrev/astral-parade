@@ -163,6 +163,17 @@ function richTextToMd(richText) {
 
 // ----------------------------------------------------- Front matter -----------------------------------------------------
 
+function generateSlug(title, fallback = "") {
+  const slug = String(title || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_/\\]+/g, "-")
+    .replace(/[^\p{L}\p{N}-]+/gu, "")
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || String(fallback || "");
+}
+
 // 标题按 "NNN - 文章标题" 格式拆分
 function buildFrontMatter(properties, { includeLastmod = false } = {}) {
   const titleProp = properties.Title || properties.title || properties.Name || properties.name;
@@ -170,13 +181,16 @@ function buildFrontMatter(properties, { includeLastmod = false } = {}) {
 
   const match = rawTitle.match(/^(\S+)\s*[-–—]\s*(.+)$/);
   let number, title;
+  let hasValidNumber = false;
   if (match) {
     number = match[1].padStart(3, "0");
     title = match[2].trim();
+    hasValidNumber = /^\d+$/.test(match[1]);
   } else {
     const numMatch = rawTitle.match(/^(\d+)/);
     number = numMatch ? numMatch[1].padStart(3, "0") : "000";
     title = rawTitle;
+    hasValidNumber = Boolean(numMatch);
     if (number === "000") console.warn(`  [警告] 标题格式不匹配 "NNN - Title": "${rawTitle}"`);
   }
 
@@ -198,19 +212,34 @@ function buildFrontMatter(properties, { includeLastmod = false } = {}) {
     }
   }
 
+  const descProp = properties.description || properties.Description;
+  const description = (descProp?.rich_text || [])
+    .map(t => t.plain_text || "")
+    .join("")
+    .replace(/\r\n?/g, "\n")
+    .trim();
+
+  const slug = generateSlug(title, hasValidNumber ? number : "");
+  const aliasLine = hasValidNumber
+    ? `aliases:\n  - "/blog/${number}/"`
+    : "aliases: []";
+
   const year = date.slice(0, 4);
   const today = new Date().toISOString().slice(0, 10);
   const lines = [
     "---",
     `title: "${title.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`,
+    `slug: "${slug.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`,
+    aliasLine,
     `date: ${date}`,
     includeLastmod ? `lastmod: ${today}` : null,
     `category: "${category.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`,
     `year: "${year}"`,
     `tag: [${tags.map(t => `"${t.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`).join(", ")}]`,
+    `description: ${JSON.stringify(description)}`,
     "---", "",
   ].filter(Boolean);
-  return { number, title, date, category, year, tags, frontMatter: lines.join("\n") };
+  return { number, title, slug, date, category, year, tags, description, frontMatter: lines.join("\n") };
 }
 
 // ----------------------------------------------- Notion API helpers -----------------------------------------------
@@ -759,22 +788,91 @@ function postProcess(mdString, imageMap, audioMap = new Map()) {
 let notion;
 let n2m;
 
+function hasNonEmptyScalar(block, key) {
+  const firstLine = block.split("\n")[0];
+  const restLines = block.split("\n").slice(1);
+  const inlineVal = firstLine.replace(new RegExp(`^${key}:\\s*`), "").trim();
+  if (/^[|>][+-]?\d*$/.test(inlineVal)) {
+    return restLines.some(line => line.trim() !== "");
+  }
+  const stripped = inlineVal.replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1").trim();
+  return stripped !== "" || restLines.some(line => line.trim() !== "");
+}
+
+function hasNonEmptyAliases(block) {
+  const firstLine = block.split("\n")[0];
+  const restLines = block.split("\n").slice(1);
+  const inlineVal = firstLine.replace(/^aliases:\s*/, "").trim();
+  if (inlineVal === "[]") return false;
+  if (inlineVal !== "") return true;
+  return restLines.some(line => /^\s*-\s*\S/.test(line));
+}
+
+function replaceFieldBlock(frontMatter, key, replacement) {
+  const lines = frontMatter.split("\n");
+  for (let index = 0; index < lines.length; index++) {
+    if (!new RegExp(`^${key}:`).test(lines[index])) continue;
+    const start = index;
+    while (index + 1 < lines.length) {
+      const next = lines[index + 1];
+      if (next === "---" || /^[A-Za-z0-9_-]+:/.test(next) || /^#/.test(next)) break;
+      if (/^(?:\s+|-)/.test(next)) { index++; continue; }
+      break;
+    }
+    lines.splice(start, index - start + 1, ...replacement.split("\n"));
+    return lines.join("\n");
+  }
+  return frontMatter.replace(/\n---\n/, `\n${replacement}\n---\n`);
+}
+
 function preserveRouting(frontMatter, existingContent) {
   const match = existingContent.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
   if (!match) return frontMatter;
 
   const lines = match[1].split(/\r?\n/);
-  const fields = [];
+  let slugBlock = "";
+  let aliasesBlock = "";
+  let descriptionBlock = "";
+
   for (let index = 0; index < lines.length; index++) {
-    if (!/^(slug|aliases):/.test(lines[index])) continue;
+    const keyMatch = lines[index].match(/^(slug|aliases|description):/);
+    if (!keyMatch) continue;
+    const key = keyMatch[1];
     const start = index;
-    while (index + 1 < lines.length && /^(?:[\s#-]|$)/.test(lines[index + 1])) index++;
-    fields.push(lines.slice(start, index + 1).join("\n").trimEnd());
+    while (index + 1 < lines.length) {
+      const next = lines[index + 1];
+      if (/^[A-Za-z0-9_-]+:/.test(next)) break;
+      if (/^#/.test(next)) break;
+      if (next.trim() === "") {
+        let lookahead = index + 2;
+        while (lookahead < lines.length && lines[lookahead].trim() === "") lookahead++;
+        if (lookahead < lines.length && /^(?:\s+|-)/.test(lines[lookahead])) {
+          index++;
+          continue;
+        }
+        break;
+      }
+      if (/^(?:\s+|-)/.test(next)) {
+        index++;
+        continue;
+      }
+      break;
+    }
+    const block = lines.slice(start, index + 1).join("\n").trimEnd();
+    if (key === "slug" && hasNonEmptyScalar(block, "slug")) {
+      slugBlock = block;
+    } else if (key === "aliases" && hasNonEmptyAliases(block)) {
+      aliasesBlock = block;
+    } else if (key === "description" && hasNonEmptyScalar(block, "description")) {
+      descriptionBlock = block;
+    }
   }
 
-  return fields.length
-    ? frontMatter.replace(/^---\n/, `---\n${fields.join("\n")}\n`)
-    : frontMatter;
+  let merged = frontMatter;
+  if (slugBlock) merged = replaceFieldBlock(merged, "slug", slugBlock);
+  if (aliasesBlock) merged = replaceFieldBlock(merged, "aliases", aliasesBlock);
+  if (descriptionBlock) merged = replaceFieldBlock(merged, "description", descriptionBlock);
+  return merged;
 }
 
 // 转换单个页面 -> 写入 content/blog/<number>.md

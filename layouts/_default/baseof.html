@@ -1,10 +1,5 @@
 <!doctype html>
-{{ $lang := site.LanguageCode | default "en" }}
-{{ if or .IsHome (eq .Kind "404") (eq .Type "about") (and (eq .Section "privacy") (ne .Params.locale "zh")) }}
-  {{ $lang = "en" }}
-{{ else if and (eq .Section "privacy") (eq .Params.locale "zh") }}
-  {{ $lang = "zh-CN" }}
-{{ end }}
+{{- $lang := partial "seo/page-lang.html" . -}}
 <html lang="{{ $lang }}">
   <head>
     {{ partial "essentials/head.html" . }}

@@ -806,6 +806,7 @@ body.layout-regions [data-disco-list-frame] > [data-disco-list-main] {
   }
 
   [data-single-desktop] .single-desktop-slide[hidden],
+  html:not([data-legacy-reading]) [data-single-desktop] .single-desktop-slide[data-single-slide-inactive],
   [data-single-desktop-nav][hidden] {
     display: none;
   }
@@ -1615,5 +1616,25 @@ body.layout-regions [data-disco-list-frame] > [data-disco-list-main] {
 
   html:not([data-legacy-reading]) .disco-mobile-pagination[data-pagination-flow] {
     top: auto;
+  }
+}
+
+
+/* ============================================================
+   privacy
+   ============================================================ */
+
+/* ---- h2 使用 h3 样式 ---- */
+[data-privacy-frame] .article-content.prose {
+  @apply prose-h2:text-[25px]
+         prose-h2:mt-20 prose-h2:mb-10
+         prose-h2:font-light
+         prose-h2:leading-[1.6];
+}
+
+@media (width < 48rem) {
+  [data-privacy-frame] .article-content.prose {
+    @apply prose-h2:text-[22px]
+           prose-h2:mt-15 prose-h2:mb-9;
   }
 }

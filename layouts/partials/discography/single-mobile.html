@@ -31,9 +31,9 @@
                class="h-full w-full object-cover brightness-[0.90] opacity-60">
         </div>
 
-        <h1 data-single-mobile-title data-single-wipe-text class="m-0 mt-[20px] max-w-[900px] font-primary text-[25px] font-light leading-[1.05] tracking-[-0.03em] [overflow-wrap:anywhere] [text-wrap:balance] cursor-default">
+        <div role="heading" aria-level="1" data-single-mobile-title data-single-wipe-text class="m-0 mt-[20px] max-w-[900px] font-primary text-[25px] font-light leading-[1.05] tracking-[-0.03em] [overflow-wrap:anywhere] [text-wrap:balance] cursor-default">
           {{ .Title }}
-        </h1>
+        </div>
 
         {{ if and (not $isRelease) }}
           <div class="mt-[16px] flex w-full max-w-[900px] flex-wrap items-baseline justify-center gap-x-4 gap-y-1">
@@ -72,8 +72,8 @@
                 <span data-single-mobile-heading class="single-mobile-meta-inner meta-label select-none">Tracklist</span>
               </span>
             </div>  */}}
-            <div data-single-mobile-scroll class="flex-1">
-              {{ $start := mul (sub $pageIndex 1) $trackPageSize }}
+            {{ $start := mul (sub $pageIndex 1) $trackPageSize }}
+            <ol start="{{ add $start 1 }}" data-single-mobile-scroll class="m-0 flex-1 list-none p-0">
               {{ range $offset := seq 0 (sub $trackPageSize 1) }}
                 {{ $trackIndex := add $start $offset }}
                 {{ if lt $trackIndex (len $tracks) }}
@@ -85,13 +85,13 @@
                     {{ $trackTitle = $track }}
                   {{ end }}
 
-                  <div class="track-row" data-title="{{ $trackTitle }}">
+                  <li class="track-row" data-title="{{ $trackTitle }}">
                     <span data-single-wipe-element class="track-number" aria-label="Track {{ add $trackIndex 1 }}">{{ partial "shared/roman-svg.html" (add $trackIndex 1) }}</span>
                     <span data-single-wipe-text class="track-title">{{ $trackTitle }}</span>
-                  </div>
+                  </li>
                 {{ end }}
               {{ end }}
-            </div>
+            </ol>
           </div>
         </section>
       {{ end }}
@@ -153,7 +153,8 @@
           </div>
 
           <div data-single-mobile-note-scroll class="single-mobile-note-scroll mt-[23px] min-h-0">
-            <div data-single-mobile-note-content data-single-wipe-prose class="text-center text-[12px] leading-[1.8] tracking-[-0.01em] text-color-black/80 [&_p]:my-[2em] [&>p:first-child]:mt-0 cursor-default">
+            {{- $noteLang := default (cond (eq .Params.release_preview true) "en" "zh-CN") .Params.note_lang -}}
+            <div data-single-mobile-note-content data-single-wipe-prose lang="{{ $noteLang }}" class="text-center text-[12px] leading-[1.8] tracking-[-0.01em] text-color-black/80 [&_p]:my-[2em] [&>p:first-child]:mt-0 cursor-default">
               {{ .Content }}
             </div>
           </div>

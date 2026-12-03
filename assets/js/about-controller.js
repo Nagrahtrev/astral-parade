@@ -158,13 +158,22 @@ window.pageReady(() => {
             button.setAttribute('aria-pressed', String(active));
         });
         descZh.style.display = currentLang === 'zh' ? 'block' : 'none';
+        descZh.hidden = currentLang !== 'zh';
         descEn.style.display = currentLang === 'en' ? 'block' : 'none';
+        descEn.hidden = currentLang !== 'en';
+        document.documentElement.lang = currentLang === 'zh' ? 'zh-CN' : 'en';
         window.siteLanguage.sync(currentLang);
-        navGroups.forEach(group => group.classList.toggle('hidden', group.dataset.chapterNav !== currentLang));
+        navGroups.forEach(group => {
+            const inactive = group.dataset.chapterNav !== currentLang;
+            group.classList.toggle('hidden', inactive);
+            group.hidden = inactive;
+        });
         chapterPanels.forEach(panel => {
             const language = panel.dataset.chapterLang;
             const index = panel.dataset.aboutChapterPanel;
-            panel.classList.toggle('is-active', language === currentLang && (mobile.matches || panel === activePanel()));
+            const inactiveLang = language !== currentLang;
+            panel.hidden = inactiveLang;
+            panel.classList.toggle('is-active', !inactiveLang && (mobile.matches || panel === activePanel()));
             if (mobile.matches) panel.removeAttribute('role');
             else panel.setAttribute('role', 'tabpanel');
             panel.setAttribute('aria-labelledby', `about-${mobile.matches ? 'heading' : 'tab'}-${language}-${index}`);
