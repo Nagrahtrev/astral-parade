@@ -898,6 +898,57 @@
                 const proseUnits = new Map();
                 const firstListLines = new Map();
                 const collectedProse = new Set();
+                const multiColLayers = new Map();
+                function getMultiColLayer(block) {
+                    if (!inPlace || !reading) return null;
+                    const container = block.closest('.about-chapter-content.is-two-col');
+                    if (!container) return null;
+                    if (multiColLayers.has(container)) return multiColLayers.get(container);
+                    const host = container.closest('[data-about-reader]');
+                    const columns = parseInt(getComputedStyle(container).columnCount, 10);
+                    if (!host || !(columns > 1)) {
+                        multiColLayers.set(container, null);
+                        return null;
+                    }
+                    const hostRect = host.getBoundingClientRect();
+                    const clipsHost = /^(auto|scroll|hidden|clip)$/.test(getComputedStyle(host).overflowY);
+                    const layer = document.createElement('div');
+                    layer.className = 'about-chapter-content';
+                    const lang = container.closest('[lang]')?.getAttribute('lang');
+                    if (lang) layer.setAttribute('lang', lang);
+                    layer.setAttribute('data-about-multicol-wipe-layer', '');
+                    layer.setAttribute('aria-hidden', 'true');
+                    layer.inert = true;
+                    Object.assign(layer.style, {
+                        position: 'absolute',
+                        left: `${host.scrollLeft}px`,
+                        top: `${host.scrollTop}px`,
+                        width: '100%',
+                        height: '100%',
+                        overflow: clipsHost ? 'hidden' : 'visible',
+                        pointerEvents: 'none',
+                        visibility: 'hidden'
+                    });
+                    const entry = {
+                        host,
+                        layer,
+                        rect: { left: hostRect.left + host.clientLeft, top: hostRect.top + host.clientTop },
+                        lists: new Map()
+                    };
+                    multiColLayers.set(container, entry);
+                    return entry;
+                }
+                function getMultiColMaskHost(entry, block) {
+                    const list = block.matches('li') ? block.parentElement : null;
+                    if (!list?.matches('ul, ol')) return entry.layer;
+                    if (!entry.lists.has(list)) {
+                        const wrapper = document.createElement(list.tagName);
+                        Object.assign(wrapper.style, { position: 'static', margin: '0', padding: '0' });
+                        entry.layer.append(wrapper);
+                        entry.lists.set(list, wrapper);
+                    }
+                    return entry.lists.get(list);
+                }
                 const preparedBlocks = blocks.flatMap(block => {
                     if (entryFrame && !block.closest(entryFooter)) return [];
                     if (entryContent && block.closest(entryFooter)) return [];
@@ -1041,7 +1092,8 @@
                         }
                     }
                     const menuColor = menu ? getComputedStyle(block).color : null;
-                    if (inPlace) {
+                    const multiCol = getMultiColLayer(block);
+                    if (inPlace && !multiCol) {
                         const style = { position: block.style.position };
                         if (menu) Object.assign(style, {
                             color: block.style.color, visibility: block.style.visibility, transition: block.style.transition
@@ -1052,10 +1104,16 @@
                     }
                     const template = proseUnit ? proseUnit.render() : inPlace ? block.cloneNode(true) : block;
                     if (inPlace && block.__prepareWipeDecoration) {
-                        const layer = block.__prepareWipeDecoration(template, bounds, restore => figureRestores.push(restore));
+                        const mount = multiCol ? {
+                            container: multiCol.layer,
+                            left: bounds.left - multiCol.rect.left,
+                            top: bounds.top - multiCol.rect.top
+                        } : null;
+                        const layer = block.__prepareWipeDecoration(template, bounds, restore => figureRestores.push(restore), mount);
                         if (layer) structureTargets.push(layer);
                     }
                     const pager = block.closest(pagerWipeSelector);
+                    const maskHost = multiCol ? getMultiColMaskHost(multiCol, block) : block;
                     lines.forEach((line, index) => {
                         const top = index ? (lines[index - 1].bottom + line.top) / 2 - bounds.top
                             : Math.min(0, line.top - bounds.top);
@@ -1067,7 +1125,8 @@
                         mask.setAttribute('aria-hidden', 'true');
                         mask.inert = true;
                         Object.assign(mask.style, {
-                            left: `${inPlace ? 0 : bounds.left - origin.left}px`, top: `${inPlace ? top : bounds.top - origin.top + top}px`,
+                            left: `${multiCol ? bounds.left - multiCol.rect.left : inPlace ? 0 : bounds.left - origin.left}px`,
+                            top: `${multiCol ? bounds.top - multiCol.rect.top + top : inPlace ? top : bounds.top - origin.top + top}px`,
                             width: `${bounds.width}px`, height: `${bottom - top}px`,
                             clipPath: incoming ? 'inset(0 0 100% 0)' : 'inset(0 0 0% 0)'
                         });
@@ -1102,12 +1161,31 @@
                         mask.append(copy);
                         masks.push(mask);
                         if (pager) pagerMasks.add(mask);
-                        if (inPlace) block.append(mask);
+                        if (inPlace) maskHost.append(mask);
                         scanBounds.set(mask, {
                             height: bottom - top,
                             top: Math.max(0, line.top - bounds.top - top - line.height * lineTopMarginRatio),
                             bottom: Math.min(bottom - top, line.bottom - bounds.top - top + line.height * lineBottomMarginRatio)
                         });
+                    });
+                });
+                multiColLayers.forEach(entry => {
+                    if (!entry || !entry.layer.childElementCount) return;
+                    let savedPosition = null;
+                    if (getComputedStyle(entry.host).position === 'static') {
+                        savedPosition = {
+                            value: entry.host.style.getPropertyValue('position'),
+                            priority: entry.host.style.getPropertyPriority('position')
+                        };
+                        entry.host.style.position = 'relative';
+                    }
+                    entry.host.append(entry.layer);
+                    figureRestores.push(() => {
+                        entry.layer.remove();
+                        if (savedPosition) {
+                            if (savedPosition.value) entry.host.style.setProperty('position', savedPosition.value, savedPosition.priority);
+                            else entry.host.style.removeProperty('position');
+                        }
                     });
                 });
                 if (!inPlace) surface.append(...masks);
@@ -1633,13 +1711,12 @@
                 });
 
                 oldFooter.querySelectorAll('[data-filter-dropdown]').forEach((group) => {
+                    if (!group.dataset.filterKind) return;
                     const active = group.querySelector('.filter-option.is-active');
-                    if (active) {
-                        oldFilterState.push({
-                            kind: group.dataset.filterKind,
-                            href: active.getAttribute('href')
-                        });
-                    }
+                    oldFilterState.push({
+                        kind: group.dataset.filterKind,
+                        href: active ? active.getAttribute('href') : null
+                    });
                 });
             }
 
@@ -1747,13 +1824,13 @@
                             .find((option) => option.getAttribute('href') === state.href)
                         : null;
 
-                    if (oldActive && newActive && oldActive !== newActive) {
-                        newActive.classList.remove('is-active');
-                        oldActive.classList.add('is-active');
+                    if (oldActive !== newActive) {
+                        if (newActive) newActive.classList.remove('is-active');
+                        if (oldActive) oldActive.classList.add('is-active');
 
                         stateSwitches.push(() => {
-                            oldActive.classList.remove('is-active');
-                            newActive.classList.add('is-active');
+                            if (oldActive) oldActive.classList.remove('is-active');
+                            if (newActive) newActive.classList.add('is-active');
                         });
                     }
                 });

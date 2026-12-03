@@ -46,6 +46,7 @@ function init() {
     let wheelResumeAt = 0;
     let hasWheeled = false;
     let layoutFrame = null;
+    let pendingLayout = false;
     let noteSnapshot = { top: 0, anchor: null };
 
     function captureNoteReading() {
@@ -198,6 +199,10 @@ function init() {
                 cancelOperation();
                 if (completed && op.toggleQueued) toggleView();
             }
+            if (pendingLayout && !operation && !signal.aborted && !pageSignal?.aborted) {
+                pendingLayout = false;
+                scheduleLayout();
+            }
         }
     }
 
@@ -322,14 +327,30 @@ function init() {
     }
 
     function layout() {
+        pendingLayout = false;
         cancelOperation();
         clearWheel();
         updateCapacity();
     }
 
+    function scheduleLayout() {
+        if (layoutFrame !== null || signal.aborted || pageSignal?.aborted) return;
+        layoutFrame = requestAnimationFrame(() => {
+            layoutFrame = null;
+            if (signal.aborted || pageSignal?.aborted) {
+                pendingLayout = false;
+                return;
+            }
+            if (operation) {
+                pendingLayout = true;
+                return;
+            }
+            layout();
+        });
+    }
+
     const observer = new ResizeObserver(() => {
-        if (layoutFrame !== null) return;
-        layoutFrame = requestAnimationFrame(() => { layoutFrame = null; layout(); });
+        scheduleLayout();
     });
     observer.observe(frame);
     noteView?.addEventListener('scroll', () => {
@@ -366,10 +387,14 @@ function init() {
         } else paused.delete(event.detail.reason);
     }, { signal });
     pageSignal?.addEventListener('abort', () => {
+        pendingLayout = false;
         clearWheel();
         cancelOperation();
         observer.disconnect();
-        if (layoutFrame !== null) cancelAnimationFrame(layoutFrame);
+        if (layoutFrame !== null) {
+            cancelAnimationFrame(layoutFrame);
+            layoutFrame = null;
+        }
         lifecycle.abort();
     }, { once: true });
     restoreHistoryView();

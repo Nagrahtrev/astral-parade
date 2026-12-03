@@ -168,7 +168,7 @@
   text-align: left;
 }
 
-[data-legacy-reading] :is([data-disco-list-viewport] .disco-item h3, [data-blog-list] [data-blog-preview-list-title]) {
+[data-legacy-reading] :is([data-disco-list-viewport] .disco-item h2, [data-blog-list] [data-blog-preview-list-title]) {
   display: block;
   margin: 0;
   padding: 0;

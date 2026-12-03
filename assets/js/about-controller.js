@@ -68,19 +68,21 @@ window.pageReady(() => {
         });
     }
     frame.querySelectorAll('.about-chapter-content ul > li').forEach(item => {
-        item.__prepareWipeDecoration = (_template, _bounds, registerCleanup) => {
+        item.__prepareWipeDecoration = (_template, _bounds, registerCleanup, mount) => {
             const marker = getComputedStyle(item, '::before');
             const width = parseFloat(marker.width);
             const height = parseFloat(marker.height);
             if (!width || !height || marker.content === 'none' || marker.display === 'none') return null;
+            const top = parseFloat(marker.top);
+            const left = parseFloat(marker.left);
             const dot = document.createElement('span');
             dot.setAttribute('data-about-list-dot-structure', '');
             dot.setAttribute('aria-hidden', 'true');
             dot.inert = true;
             Object.assign(dot.style, {
                 position: 'absolute',
-                top: marker.top,
-                left: marker.left,
+                top: mount ? `${mount.top + (Number.isFinite(top) ? top : 0)}px` : marker.top,
+                left: mount ? `${mount.left + (Number.isFinite(left) ? left : 0)}px` : marker.left,
                 width: marker.width,
                 height: marker.height,
                 borderRadius: marker.borderRadius,
@@ -90,7 +92,7 @@ window.pageReady(() => {
                 pointerEvents: 'none',
                 visibility: 'visible'
             });
-            item.append(dot);
+            (mount?.container || item).append(dot);
             registerCleanup(() => dot.remove());
             return dot;
         };

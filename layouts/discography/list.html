@@ -37,11 +37,11 @@
 
             {{ if eq .Params.category "Participations" }}
               <div class="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-row md:items-baseline md:justify-between md:gap-6">
-                <h3 data-page-wipe-text class="m-0 font-primary text-[21px] md:text-[31px] font-normal leading-[1.15] tracking-[-0.02em]">
+                <h2 data-page-wipe-text class="m-0 font-primary text-[21px] md:text-[31px] font-normal leading-[1.15] tracking-[-0.02em]">
                   <span class="participation-title-mask">
                     <span data-disco-title data-disco-single-line>{{ .Title }}</span>
                   </span>
-                </h3>
+                </h2>
 
                 {{ with .Params.from_album }}
                   <span class="participation-from-mask">
@@ -51,9 +51,9 @@
               </div>
             {{ else }}
               <span class="disco-release-title inline-block max-w-full">
-                <h3 data-page-wipe-text class="m-0 font-primary text-[25px] md:text-[38px] font-normal leading-[1.05] tracking-[-0.02em] [overflow-wrap:anywhere]">
+                <h2 data-page-wipe-text class="m-0 font-primary text-[25px] md:text-[38px] font-normal leading-[1.05] tracking-[-0.02em] [overflow-wrap:anywhere]">
                   <span data-disco-title>{{ .Title }}</span>
-                </h3>
+                </h2>
               </span>
             {{ end }}
 
