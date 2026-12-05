@@ -11,6 +11,8 @@
 {{- $url := $path | absURL -}}
 {{- if or (strings.HasPrefix $path "http://") (strings.HasPrefix $path "https://") -}}
   {{- $url = $path -}}
+{{- else if not $isCover -}}
+  {{- $url = printf "%s?v=2" $url -}}
 {{- end -}}
 
 {{- $width := 0 -}}
