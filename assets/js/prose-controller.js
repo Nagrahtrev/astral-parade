@@ -119,6 +119,98 @@ function initInlineSpacing(articles) {
     }, { once: true });
 }
 
+// ---- 行内周边空格 ----
+const INLINE_TRIM_BOUNDARY = 'p, li, h1, h2, h3, h4, h5, h6, td, th, dt, dd, figcaption, blockquote, div, section, article, aside, header, footer, nav, main, ul, ol, dl, table, tr, thead, tbody, tfoot, pre, figure, hr, .tooltip, .tooltip-trigger, .tooltip-box, .article-content.prose, .article-content.prose > span';
+const INLINE_OPAQUE_SELECTOR = 'a, code, .tooltip, .tooltip-trigger, .tooltip-box, pre, .highlight, .chroma, .not-prose, img, svg, video, audio, iframe, input, button, select, textarea';
+const INLINE_BLOCK_TAGS = new Set(['ADDRESS', 'ARTICLE', 'ASIDE', 'BLOCKQUOTE', 'DD', 'DETAILS', 'DIALOG', 'DIV', 'DL', 'DT', 'FIELDSET', 'FIGCAPTION', 'FIGURE', 'FOOTER', 'FORM', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'HEADER', 'HGROUP', 'HR', 'LI', 'MAIN', 'NAV', 'OL', 'P', 'PRE', 'SECTION', 'TABLE', 'UL']);
+const INLINE_OPEN_PUNCT = /[([{'"‘“（【《「『〈〔]/;
+const INLINE_CLOSE_PUNCT = /[)\]}'"’”），。、；：！？.,;:!?】》」』〉〕…—]/;
+
+function trimAdjacentWhitespace(boundary, element, direction) {
+    const isBefore = direction === 'before';
+    const step = isBefore ? 'previousSibling' : 'nextSibling';
+    const edgeChild = isBefore ? 'lastChild' : 'firstChild';
+    const pattern = isBefore ? /[ \t\r\n\f]+$/ : /^[ \t\r\n\f]+/;
+    let current = element;
+    let outerAnchor = element;
+    let trimmed = false;
+    let hasWbr = false;
+    let adjacent = null;
+
+    while (current && current !== boundary) {
+        let sibling = current[step];
+        while (sibling) {
+            if (sibling.nodeType === Node.TEXT_NODE) {
+                const value = sibling.nodeValue;
+                if (value) {
+                    const nextValue = value.replace(pattern, '');
+                    if (nextValue.length !== value.length) {
+                        trimmed = true;
+                        sibling.nodeValue = nextValue;
+                    }
+                    if (nextValue.length > 0) {
+                        adjacent = {
+                            kind: 'text',
+                            char: isBefore ? nextValue[nextValue.length - 1] : nextValue[0]
+                        };
+                        break;
+                    }
+                }
+            } else if (sibling.nodeType === Node.ELEMENT_NODE) {
+                if (sibling.tagName === 'BR' || INLINE_BLOCK_TAGS.has(sibling.tagName)) {
+                    adjacent = { kind: 'break' };
+                    break;
+                }
+                if (sibling.tagName === 'WBR') {
+                    hasWbr = true;
+                } else if (!sibling.hidden && !sibling.matches(INLINE_SKIP_SELECTOR)) {
+                    if (sibling.matches(INLINE_OPAQUE_SELECTOR)) {
+                        adjacent = { kind: 'element', node: sibling };
+                        break;
+                    }
+                    if (sibling[edgeChild]) {
+                        sibling = sibling[edgeChild];
+                        continue;
+                    }
+                }
+            }
+            while (sibling && !sibling[step]) {
+                sibling = sibling.parentNode;
+                if (sibling === current.parentNode || sibling === boundary) {
+                    sibling = null;
+                    break;
+                }
+            }
+            if (sibling) sibling = sibling[step];
+        }
+        if (adjacent) break;
+        current = current.parentNode;
+        if (current && current !== boundary) outerAnchor = current;
+    }
+
+    if (!trimmed || hasWbr || !adjacent || adjacent.kind === 'break') return;
+    if (adjacent.kind === 'text') {
+        if (isBefore ? INLINE_OPEN_PUNCT.test(adjacent.char) : INLINE_CLOSE_PUNCT.test(adjacent.char)) return;
+    } else if (adjacent.kind === 'element' && adjacent.node.tagName === 'INPUT') {
+        return;
+    }
+    const wbr = document.createElement('wbr');
+    if (isBefore) outerAnchor.before(wbr);
+    else outerAnchor.after(wbr);
+}
+
+function trimInlineSpaces(articles) {
+    articles.forEach(article => {
+        article.querySelectorAll(INLINE_SPACING_SELECTOR).forEach(element => {
+            if (element.closest('pre, .highlight, .chroma, .not-prose, .tooltip-box') || element.matches('.btn')) return;
+            const boundary = element.parentElement?.closest(INLINE_TRIM_BOUNDARY);
+            if (!boundary) return;
+            trimAdjacentWhitespace(boundary, element, 'before');
+            trimAdjacentWhitespace(boundary, element, 'after');
+        });
+    });
+}
+
 // ---- 列表 ----
 function createRomanMarker(number) {
     const ns = 'http://www.w3.org/2000/svg';
@@ -215,7 +307,7 @@ function initProseTables() {
 function collectProseWipeUnits(elements) {
     const units = [];
     let nativeDepth = 0;
-    const inlineTags = new Set(['A', 'STRONG', 'EM', 'B', 'I', 'S', 'DEL', 'U', 'SPAN', 'CODE', 'BR', 'SMALL', 'MARK', 'SUB', 'SUP', 'KBD', 'SAMP']);
+    const inlineTags = new Set(['A', 'STRONG', 'EM', 'B', 'I', 'S', 'DEL', 'U', 'SPAN', 'CODE', 'BR', 'WBR', 'SMALL', 'MARK', 'SUB', 'SUP', 'KBD', 'SAMP']);
     const blockTags = 'p, h1, h2, h3, h4, h5, h6';
     const buttonSelector = 'a.btn, button.btn';
     const shortcodeSpan = 'span[data-prose-wipe-span]';
@@ -252,14 +344,14 @@ function collectProseWipeUnits(elements) {
             }
             if (measureOnly) {
                 if (node.tagName === 'SVG') return true;
-                if (node.tagName !== 'BR') boxes.push(node);
+                if (node.tagName !== 'BR' && node.tagName !== 'WBR') boxes.push(node);
                 return Array.from(node.childNodes).every(inspect);
             }
             if (!inlineTags.has(node.tagName) || node.matches('.tooltip, .btn, [id], [role], [tabindex], [contenteditable], [aria-controls], [aria-expanded]')) return false;
             if (Array.from(node.attributes).some(attribute => /^on/.test(attribute.name)
                 || (attribute.name.startsWith('data-') && attribute.name !== 'data-prose-start'
                     && !(attribute.name === 'data-prose-wipe-span' && node.matches(shortcodeSpan))))) return false;
-            if (node.tagName !== 'BR') boxes.push(node);
+            if (node.tagName !== 'BR' && node.tagName !== 'WBR') boxes.push(node);
             return Array.from(node.childNodes).every(inspect);
         }
 
@@ -1917,6 +2009,7 @@ window.pageReady(() => {
     if (!articles.length) return;
     initProseLists();
     initProseTables();
+    trimInlineSpaces(articles);
     initTooltips();
     initTabs();
     initAccordions();
